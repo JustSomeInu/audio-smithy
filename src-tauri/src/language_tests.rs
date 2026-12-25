@@ -77,7 +77,7 @@ fn page_texts() -> BTreeSet<String> {
         found.extend(template.captures_iter(&code).flat_map(|c| html_texts(&c[1])));
     }
     // Formats and units are no words.
-    let value = Regex::new(r"^(.|WAV|MP3|FLAC|[\d+]+ (Hz|kbps)|[\d-]+-bit( PCM)?|s|dB|.* · (24-bit|320 kbps)|WAV · MP3.*|…|one …|\{n\} …)$").unwrap();
+    let value = Regex::new(r"^(.|WAV|MP3|FLAC|M4A|M4A \(AAC\)|Opus|[\d+]+ (Hz|kbps)|[\d-]+-bit( PCM)?|s|dB|.* · (24-bit|\d+ kbps)|WAV · MP3.*|…|one …|\{n\} …)$").unwrap();
     found.into_iter().filter(|s| !value.is_match(s)).collect()
 }
 

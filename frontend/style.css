@@ -796,6 +796,11 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 1px solid #ff
 .bt-path:disabled { opacity: 0.5; cursor: default; }
 .bt-path.none { color: var(--text-faint); }
 .bt-options { display: grid; grid-template-columns: 70px 1fr 90px 1fr; align-items: center; gap: 8px 10px; }
+.bt-options input[type="text"] {
+  height: 28px; min-width: 0; width: 100%; padding: 0 8px;
+  background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px; font: inherit;
+}
+.bt-options input[type="text"]:focus { outline: none; border-color: var(--accent); }
 .bt-options select { width: 100%; min-width: 0; height: 28px; }
 .bt-loudness { display: flex; gap: 6px; min-width: 0; }
 .bt-loudness .num {
@@ -807,7 +812,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 1px solid #ff
 .bt-loudness .num:focus { outline: none; border-color: var(--accent); }
 .bt-check { display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .bt-list {
-  height: clamp(84px, calc(100vh - 480px), 280px);
+  height: clamp(84px, calc(100vh - 516px), 280px);
   overflow-y: auto;
   border: 1px solid var(--border); border-radius: 4px;
   font: 11.5px var(--mono); font-variant-numeric: tabular-nums;

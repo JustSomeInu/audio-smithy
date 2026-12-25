@@ -37,8 +37,8 @@ pub fn read(bytes: &[u8]) -> Result<Wav, String> {
                 let frames = data.len() / (4 * count);
                 let mut channels = vec![Vec::with_capacity(frames); count];
                 for frame in data.chunks_exact(4 * count) {
-                    for (channel, s) in channels.iter_mut().zip(frame.chunks_exact(4)) {
-                        let v = f32::from_le_bytes([s[0], s[1], s[2], s[3]]);
+                    for (channel, s) in channels.iter_mut().zip(frame.as_chunks::<4>().0) {
+                        let v = f32::from_le_bytes(*s);
                         channel.push(if v.is_finite() { v } else { 0.0 });
                     }
                 }

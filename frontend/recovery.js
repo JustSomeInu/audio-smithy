@@ -130,7 +130,7 @@
       buffers.set(keys.get(buffer), buffer);
       return keys.get(buffer);
     };
-    const simple = s.buffer && { audio: key(s.buffer), source: s.sourceInfo, markers: s.markers };
+    const simple = s.buffer && { audio: key(s.buffer), source: s.sourceInfo, markers: s.markers, tags: s.tags };
     const tracks = a.tracks.map((t) => ({
       ...t,
       clips: t.clips.map(({ buffer, ...clip }) => ({ ...clip, audio: key(buffer) })),

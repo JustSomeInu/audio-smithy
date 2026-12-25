@@ -30,6 +30,7 @@
       <symbol id="i-split" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M5 8l-3 4 3 4"/><path d="M19 8l3 4-3 4"/></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
       <symbol id="i-fx" viewBox="0 0 24 24"><path d="M4 18c3 0 3-12 6-12s3 12 6 12 3-6 4-6"/></symbol>
+      <symbol id="i-tag" viewBox="0 0 24 24"><path d="M4 4h8l8 8-8 8-8-8z"/><path d="M8.5 8.5h.01"/></symbol>
       <symbol id="i-more" viewBox="0 0 24 24"><path d="M4 10.5h3v3H4zM10.5 10.5h3v3h-3zM17 10.5h3v3h-3z" fill="currentColor" stroke="none"/></symbol>
       <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
     </defs>
@@ -126,7 +127,12 @@
         <option value="wav">WAV · 24-bit</option>
         <option value="mp3">MP3 · 320 kbps</option>
         <option value="flac">FLAC · 24-bit</option>
+        <option value="m4a">M4A · 256 kbps</option>
+        <option value="opus">Opus · 160 kbps</option>
       </select>
+      <button id="btn-tags" class="btn icon toggle" data-tip="Title &amp; artist" disabled>
+        <svg><use href="#i-tag"/></svg>
+      </button>
       <button id="btn-export" class="btn primary" data-tip="Export [⌘E]" disabled>
         <svg><use href="#i-export"/></svg><span>Export</span>
       </button>
@@ -329,6 +335,7 @@
     <button class="menu-item" role="menuitem" data-open="settings">Settings…</button>
   </div>
 
+  <dialog id="tags-dialog" class="dialog"></dialog>
   <dialog id="fx-dialog" class="dialog"></dialog>
   <dialog id="noise-dialog" class="dialog noise-dialog"></dialog>
   <dialog id="loudness-dialog" class="dialog loudness-dialog"></dialog>
@@ -355,6 +362,7 @@
   <script src="i18n.js"></script>
   <script src="bridge.js"></script>
   <script src="desktop.js"></script>
+  <script src="formats.js"></script>
   <script src="audio_buffer.js"></script>
   <script src="sections.js"></script>
   <script src="noise.js"></script>

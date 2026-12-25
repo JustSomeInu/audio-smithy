@@ -26,6 +26,8 @@
 
   const enc = (v) => encodeURIComponent(String(v));
 
+  const tagHeaders = ({ title, artist } = {}) => ({ ...(title && { "x-title": enc(title) }), ...(artist && { "x-artist": enc(artist) }) });
+
   async function toBytes(data) {
     if (data instanceof Uint8Array) return data;
     if (data instanceof Blob) return new Uint8Array(await data.arrayBuffer());
@@ -73,8 +75,8 @@
      * Encode a rendered WAV and save it via the native save dialog.
      * Resolves to { path, file_name }; path is null if the user cancelled.
      */
-    async exportAudio(wav, { format = "wav", filename = "edit", bitDepth, bitrate, sampleRate, savePath } = {}) {
-      const headers = { "x-format": format, "x-filename": enc(filename) };
+    async exportAudio(wav, { format = "wav", filename = "edit", bitDepth, bitrate, sampleRate, savePath, tags } = {}) {
+      const headers = { "x-format": format, "x-filename": enc(filename), ...tagHeaders(tags) };
       if (bitDepth) headers["x-bit-depth"] = String(bitDepth);
       if (bitrate) headers["x-bitrate"] = String(bitrate);
       if (sampleRate) headers["x-sample-rate"] = String(sampleRate);
@@ -86,9 +88,9 @@
     pickExportFolder: () => invoke("pick_export_folder", { title: L("Save to") }),
 
     /** Encode one section into the picked folder; an existing file is never replaced. */
-    async exportSection(wav, { format = "wav", filename = "section" } = {}) {
+    async exportSection(wav, { format = "wav", filename = "section", tags } = {}) {
       return invoke("export_section", await toBytes(wav), {
-        headers: { "x-format": format, "x-filename": enc(filename) },
+        headers: { "x-format": format, "x-filename": enc(filename), ...tagHeaders(tags) },
       });
     },
 

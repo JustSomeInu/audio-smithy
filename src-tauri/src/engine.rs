@@ -18,11 +18,15 @@ pub type Res<T> = Result<T, String>;
 pub type Progress<'a> = Option<&'a (dyn Fn(f64) + Send + Sync)>;
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(600);
-const MP3_MAX_RATE: u32 = 48_000;
+/// For formats that lose something anyway: higher rates only make larger files, or do not exist.
+const LOSSY_MAX_RATE: u32 = 48_000;
+/// What libopus takes per channel, in kbit/s.
+const OPUS_MAX_BITRATE: u32 = 256;
 
+pub const NO_FORMAT: &str = "The format must be one of WAV, MP3, FLAC, M4A, Opus";
 pub const EFFECTS: &[&str] = &["normalize", "compressor", "eq", "noise_reduction", "speed", "reverse", "silence"];
 pub const SAMPLE_RATES: &[u32] = &[22050, 32000, 44100, 48000, 88200, 96000];
-pub const MP3_BITRATES: &[u32] = &[96, 128, 160, 192, 224, 256, 320];
+pub const BITRATES: &[u32] = &[96, 128, 160, 192, 224, 256, 320];
 
 #[derive(Clone, Debug)]
 pub struct Tools {
@@ -48,6 +52,26 @@ pub struct MediaInfo {
     pub channels: u32,
     pub codec: String,
     pub container: String,
+    pub tags: Tags,
+}
+
+/// What an export can carry about itself.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Tags {
+    pub title: Option<String>,
+    pub artist: Option<String>,
+}
+
+impl Tags {
+    /// Free text from the page or a file: one line of a sensible length, or nothing.
+    pub fn new(title: Option<&str>, artist: Option<&str>) -> Tags {
+        let clean = |text: Option<&str>| {
+            let line: String = text?.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+            let line: String = line.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect();
+            (!line.is_empty()).then_some(line)
+        };
+        Tags { title: clean(title), artist: clean(artist) }
+    }
 }
 
 pub struct ExportFormat {
@@ -60,8 +84,15 @@ pub fn export_format(fmt: &str) -> Option<ExportFormat> {
         "wav" => Some(ExportFormat { ext: "wav", label: "WAV" }),
         "mp3" => Some(ExportFormat { ext: "mp3", label: "MP3" }),
         "flac" => Some(ExportFormat { ext: "flac", label: "FLAC" }),
+        "m4a" => Some(ExportFormat { ext: "m4a", label: "M4A (AAC)" }),
+        "opus" => Some(ExportFormat { ext: "opus", label: "Opus" }),
         _ => None,
     }
+}
+
+/// Formats that `encode` mixes down to stereo.
+pub fn stereo_at_most(fmt: &str) -> bool {
+    matches!(fmt, "mp3" | "opus")
 }
 
 // ---------------------------------------------------------------------------
@@ -186,7 +217,7 @@ pub async fn probe(tools: &Tools, path: &Path) -> Res<MediaInfo> {
     let args = vec![
         s("-v"), s("error"),
         s("-select_streams"), s("a:0"),
-        s("-show_entries"), s("stream=codec_name,sample_rate,channels,duration:format=duration,format_name"),
+        s("-show_entries"), s("stream=codec_name,sample_rate,channels,duration:stream_tags:format=duration,format_name:format_tags"),
         s("-of"), s("json"),
         path_arg(path),
     ];
@@ -198,12 +229,18 @@ pub async fn probe(tools: &Tools, path: &Path) -> Res<MediaInfo> {
     let fmt = &data["format"];
     let as_f64 = |v: &Value| v.as_str().and_then(|x| x.parse::<f64>().ok()).or_else(|| v.as_f64());
     let as_u32 = |v: &Value| as_f64(v).map(|x| x as u32).or_else(|| v.as_u64().map(|x| x as u32)).unwrap_or(0);
+    // Ogg files have them on the stream, and FLAC writes them in capitals.
+    let tag = |name: &str| {
+        let found = [&fmt["tags"], &stream["tags"]].into_iter().filter_map(Value::as_object).flatten();
+        found.filter(|(k, _)| k.eq_ignore_ascii_case(name)).find_map(|(_, v)| v.as_str())
+    };
     Ok(MediaInfo {
         duration: as_f64(&stream["duration"]).or_else(|| as_f64(&fmt["duration"])),
         sample_rate: as_u32(&stream["sample_rate"]),
         channels: as_u32(&stream["channels"]),
         codec: stream["codec_name"].as_str().unwrap_or("unknown").to_string(),
         container: fmt["format_name"].as_str().unwrap_or("unknown").to_string(),
+        tags: Tags::new(tag("title"), tag("artist")),
     })
 }
 
@@ -222,24 +259,37 @@ pub async fn decode_to_wav(tools: &Tools, src: &Path, dst: &Path, total: Option<
     run_ffmpeg_progress(tools, args, total, progress, &[src, dst]).await
 }
 
-/// Mix any channel layout down to stereo, as `encode` does for MP3.
+/// Mix any channel layout down to stereo, as `encode` does for MP3 and Opus.
 pub async fn downmix(tools: &Tools, src: &Path, dst: &Path) -> Res<()> {
     let mut args = base_args();
     args.extend([s("-i"), path_arg(src), s("-ac"), s("2"), s("-c:a"), s("pcm_f32le"), s("-f"), s("wav"), path_arg(dst)]);
     run_ffmpeg_progress(tools, args, None, None, &[src, dst]).await
 }
 
+#[derive(Clone, Debug)]
 pub struct EncodeOptions {
     pub format: String,
     pub bit_depth: u32,
     pub bitrate: u32,
     pub sample_rate: Option<u32>,
+    pub tags: Tags,
 }
 
 impl Default for EncodeOptions {
-    /// Simple Mode defaults: WAV/FLAC 24-bit, MP3 320 kbps, native rate.
     fn default() -> Self {
-        EncodeOptions { format: "wav".into(), bit_depth: 24, bitrate: 320, sample_rate: None }
+        EncodeOptions::of("wav")
+    }
+}
+
+impl EncodeOptions {
+    /// Simple Mode defaults: WAV/FLAC 24-bit, MP3 320, AAC 256 and Opus 160 kbps, native rate.
+    pub fn of(format: &str) -> Self {
+        let bitrate = match format {
+            "m4a" => 256,
+            "opus" => 160,
+            _ => 320,
+        };
+        EncodeOptions { format: format.into(), bit_depth: 24, bitrate, sample_rate: None, tags: Tags::default() }
     }
 }
 
@@ -276,17 +326,30 @@ pub async fn encode(tools: &Tools, src_wav: &Path, dst: &Path, o: &EncodeOptions
             args.extend([s("-compression_level"), s("8"), s("-f"), s("flac")]);
         }
         _ => {
-            if !MP3_BITRATES.contains(&o.bitrate) {
-                return Err(format!("MP3 bitrate must be one of {MP3_BITRATES:?}"));
+            if !BITRATES.contains(&o.bitrate) {
+                return Err(format!("The bitrate must be one of {BITRATES:?}"));
             }
-            args.extend([s("-c:a"), s("libmp3lame"), s("-b:a"), format!("{}k", o.bitrate)]);
-            if out_rate.unwrap_or(info.sample_rate) > MP3_MAX_RATE {
-                out_rate = Some(MP3_MAX_RATE);
+            let (codec, container, bitrate) = match o.format.as_str() {
+                "m4a" => ("aac", "ipod", o.bitrate),
+                "opus" => ("libopus", "opus", o.bitrate.min(OPUS_MAX_BITRATE * info.channels.clamp(1, 2))),
+                _ => ("libmp3lame", "mp3", o.bitrate),
+            };
+            args.extend([s("-c:a"), s(codec), s("-b:a"), format!("{bitrate}k")]);
+            if out_rate.unwrap_or(info.sample_rate) > LOSSY_MAX_RATE || o.format == "opus" {
+                out_rate = Some(LOSSY_MAX_RATE); // Opus is always 48 kHz
             }
-            if info.channels > 2 {
+            if info.channels > 2 && stereo_at_most(&o.format) {
                 args.extend([s("-ac"), s("2")]);
             }
-            args.extend([s("-f"), s("mp3")]);
+            args.extend([s("-f"), s(container)]);
+            if o.format == "m4a" {
+                args.extend([s("-movflags"), s("+faststart")]);
+            }
+        }
+    }
+    for (key, value) in [("title", &o.tags.title), ("artist", &o.tags.artist)] {
+        if let Some(value) = value {
+            args.extend([s("-metadata"), format!("{key}={value}")]);
         }
     }
     if let Some(r) = out_rate {
@@ -554,6 +617,38 @@ mod tests {
                 .await
                 .unwrap();
         }
+        for format in ["wav", "flac", "mp3", "m4a", "opus"] {
+            // Texts that ffmpeg could take for something else stay texts.
+            let tags = Tags::new(Some("-i ‘a=b’;\n\u{0}Ü #1"), Some(" Zoë & Söhne "));
+            assert_eq!(tags.title.as_deref(), Some("-i ‘a=b’; Ü #1"));
+            for rate in [None, Some(44100), Some(96000)] {
+                let out = dir.join(format!("tagged.{format}"));
+                encode(&tools, &tone, &out, &EncodeOptions { sample_rate: rate, tags: tags.clone(), ..EncodeOptions::of(format) }, None)
+                    .await
+                    .unwrap_or_else(|e| panic!("{format}: {e}"));
+                let info = probe(&tools, &out).await.unwrap();
+                assert_eq!(info.tags, tags, "{format}");
+                assert!((info.duration.unwrap() - 2.0).abs() < 0.06, "{format} {:?}", info.duration);
+                let wanted = if format == "opus" || (rate == Some(96000) && ["mp3", "m4a"].contains(&format)) { 48000 } else { rate.unwrap_or(44100) };
+                assert_eq!(info.sample_rate, wanted, "{format}");
+            }
+        }
+        assert_eq!(Tags::new(Some(" \n"), None), Tags::default());
+        // One channel to eight, at every bitrate offered.
+        let samples = crate::wav::read(&std::fs::read(&tone).unwrap()).unwrap().channels.remove(0);
+        for channels in 1..=8 {
+            let wide = dir.join("wide.wav");
+            std::fs::write(&wide, crate::wav::write(&vec![samples.clone(); channels], 44100)).unwrap();
+            for (format, bitrate) in [("m4a", 96), ("m4a", 320), ("opus", 96), ("opus", 320)] {
+                let out = dir.join(format!("wide.{format}"));
+                encode(&tools, &wide, &out, &EncodeOptions { bitrate, ..EncodeOptions::of(format) }, None)
+                    .await
+                    .unwrap_or_else(|e| panic!("{format} with {channels} channels: {e}"));
+                let got = probe(&tools, &out).await.unwrap().channels as usize;
+                assert_eq!(got, if format == "opus" { channels.min(2) } else { channels }, "{format}");
+            }
+        }
+
         let resampled = dir.join("r.mp3");
         encode(&tools, &tone, &resampled, &EncodeOptions { format: "mp3".into(), sample_rate: Some(48000), ..Default::default() }, None)
             .await

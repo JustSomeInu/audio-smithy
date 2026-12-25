@@ -114,7 +114,7 @@
 
     rows: new Map(), // trackId -> row elements
     drag: null,
-    exportPrefs: { format: "wav", sampleRate: 48000, bitDepth: 24, bitrate: 320, range: "project" },
+    exportPrefs: { format: "wav", sampleRate: 48000, quality: window.Formats.firstQuality(), range: "project", tags: {} },
   };
 
   const uid = () => `n${S.nextId++}`;
@@ -1608,27 +1608,18 @@
               <option value="selection">Selection</option>
             </select></div>
           <div class="field"><label for="mx-format">Format</label>
-            <select id="mx-format">
-              <option value="wav">WAV</option>
-              <option value="mp3">MP3</option>
-              <option value="flac">FLAC</option>
-            </select></div>
+            <select id="mx-format"></select></div>
           <div class="field"><label for="mx-rate">Sample rate</label>
             <select id="mx-rate">
               <option value="44100">44100 Hz</option>
               <option value="48000">48000 Hz</option>
             </select></div>
-          <div class="field" id="mx-depth-row"><label for="mx-depth">Bit depth</label>
-            <select id="mx-depth"></select></div>
-          <div class="field" id="mx-bitrate-row"><label for="mx-bitrate">Bitrate</label>
-            <select id="mx-bitrate">
-              <option value="128">128 kbps</option>
-              <option value="192">192 kbps</option>
-              <option value="256">256 kbps</option>
-              <option value="320">320 kbps</option>
-            </select></div>
+          <div class="field"><label for="mx-quality">Quality</label>
+            <select id="mx-quality"></select></div>
           <div class="field"><label for="mx-loudness">Loudness</label>
             <select id="mx-loudness"><option value="">As mixed</option></select></div>
+          <div class="field wide"><label for="mx-title">Title</label><input id="mx-title" type="text" maxlength="300" placeholder="optional" spellcheck="false"></div>
+          <div class="field wide"><label for="mx-artist">Artist</label><input id="mx-artist" type="text" maxlength="300" placeholder="optional" spellcheck="false"></div>
           <p class="dlg-note" id="mx-note"></p>
         </div>
         <div class="dlg-foot">
@@ -1642,8 +1633,9 @@
     const range = q("#mx-range");
     const format = q("#mx-format");
     const rate = q("#mx-rate");
-    const depth = q("#mx-depth");
-    const bitrate = q("#mx-bitrate");
+    const quality = q("#mx-quality");
+    const title = q("#mx-title");
+    const artist = q("#mx-artist");
     const loudness = q("#mx-loudness");
     for (const preset of window.Loudness.PRESETS) loudness.add(new Option(window.Loudness.presetText(preset), preset[0]));
     loudness.value = p.loudness || "";
@@ -1651,19 +1643,17 @@
     name.value = (el.filename.value || "mixdown").trim() || "mixdown";
     range.options[1].disabled = !S.selection;
     range.value = S.selection && p.range === "selection" ? "selection" : "project";
-    format.value = p.format;
+    const { FORMATS, fillFormats, fillQuality } = window.Formats;
+    const chosen = { ...p.quality };
+    fillFormats(format, p.format);
     rate.value = String(p.sampleRate);
-    bitrate.value = String(p.bitrate);
+    title.value = p.tags.title || "";
+    artist.value = p.tags.artist || "";
 
     function refresh() {
-      const f = format.value;
-      const depths = f === "wav" ? [[16, "16-bit PCM"], [24, "24-bit PCM"], [32, N("32-bit float")]] : [[16, "16-bit"], [24, "24-bit"]];
-      const keep = Number(depth.value) || p.bitDepth;
-      depth.innerHTML = "";
-      for (const [v, text] of depths) depth.add(new Option(L(text), v));
-      depth.value = String(depths.some(([v]) => v === keep) ? keep : 24);
-      q("#mx-depth-row").hidden = f === "mp3";
-      q("#mx-bitrate-row").hidden = f !== "mp3";
+      fillQuality(quality, format.value, chosen[format.value]);
+      // Opus files always have 48 kHz.
+      rate.disabled = format.value === "opus";
       const [a, b] = range.value === "selection" && S.selection ? [S.selection.start, S.selection.end] : [0, end];
       const skipped = S.tracks.length - audible.length;
       q("#mx-note").textContent =
@@ -1672,6 +1662,7 @@
         (loudness.value ? ` · ${L("true peak at most {level}", { level: `${window.Loudness.CEILING} dBTP`.replace("-", "−") })}` : "");
     }
     format.addEventListener("change", refresh);
+    quality.addEventListener("change", () => (chosen[format.value] = Number(quality.value)));
     range.addEventListener("change", refresh);
     loudness.addEventListener("change", refresh);
     refresh();
@@ -1683,9 +1674,9 @@
       if (!submitted) return;
       Object.assign(p, {
         format: format.value,
-        sampleRate: Number(rate.value),
-        bitDepth: Number(depth.value),
-        bitrate: Number(bitrate.value),
+        sampleRate: format.value === "opus" ? 48000 : Number(rate.value),
+        quality: chosen,
+        tags: { title: title.value.trim(), artist: artist.value.trim() },
         range: range.value,
         loudness: loudness.value,
       });
@@ -1710,13 +1701,13 @@
         wav = data;
         note = ` · ${window.Loudness.LU(before.integrated)} → ${window.Loudness.LU(after.integrated)}`;
       }
-      setBusy(L("Encoding {format}…", { format: o.format.toUpperCase() }));
+      setBusy(L("Encoding {format}…", { format: window.Formats.FORMATS[o.format].text }));
       const res = await AE.exportAudio(wav, {
         format: o.format,
         filename: o.name,
-        bitDepth: o.bitDepth,
-        bitrate: o.bitrate,
+        [window.Formats.FORMATS[o.format].setting]: o.quality[o.format],
         sampleRate: o.sampleRate,
+        tags: o.tags,
       });
       if (!res.path) return;
       flash(L("Exported {name}", { name: res.file_name }) + note, "ok");

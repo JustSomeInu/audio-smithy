@@ -6,17 +6,13 @@
 (function (global) {
   "use strict";
 
-  const { L, Ln, N } = window.I18n;
+  const { L, Ln } = window.I18n;
 
-  const QUALITY = {
-    wav: [[16, "16-bit"], [24, "24-bit"], [32, N("32-bit float")]],
-    flac: [[16, "16-bit"], [24, "24-bit"]],
-    mp3: [128, 192, 256, 320].map((k) => [k, `${k} kbps`]),
-  };
+  const { FORMATS, firstQuality, fillFormats, fillQuality } = window.Formats;
   const STAGES = { decode: [0, 0.3], loudness: [0.3, 0.7], encode: [0.7, 1] };
 
   // For the session. The folders are the ones the backend has.
-  const last = { input: null, output: null, subfolders: false, format: "mp3", quality: { wav: 24, flac: 24, mp3: 320 }, rate: "", loudness: "", lufs: -16 };
+  const last = { input: null, output: null, subfolders: false, format: "mp3", quality: firstQuality(), rate: "", loudness: "", lufs: -16, artist: "" };
   let run = 0;
 
   function open() {
@@ -27,7 +23,7 @@
       <form method="dialog">
         <div class="dlg-head">
           <h2 class="dlg-title">Batch Convert</h2>
-          <span class="dlg-target">Originals and existing files are never changed. Tags and cover art are not copied.</span>
+          <span class="dlg-target">Originals and existing files are never changed. Title and artist are kept, other tags and cover art are not.</span>
         </div>
         <div class="dlg-body">
           <fieldset>
@@ -40,7 +36,7 @@
             <div class="dlg-section">Output</div>
             <div class="bt-options">
               <label for="bt-format">Format</label>
-              <select id="bt-format"><option value="wav">WAV</option><option value="mp3">MP3</option><option value="flac">FLAC</option></select>
+              <select id="bt-format"></select>
               <label for="bt-quality">Quality</label>
               <select id="bt-quality"></select>
               <label for="bt-loudness">Loudness</label>
@@ -50,6 +46,8 @@
               </div>
               <label for="bt-rate">Sample rate</label>
               <select id="bt-rate"><option value="">As source</option><option value="44100">44100 Hz</option><option value="48000">48000 Hz</option></select>
+              <label for="bt-artist">Artist</label>
+              <input id="bt-artist" type="text" maxlength="300" placeholder="As in each file" spellcheck="false">
             </div>
           </fieldset>
           <div class="dlg-section" data-f="files">Files</div>
@@ -64,8 +62,8 @@
       </form>`;
     window.I18n.translate(dlg);
     const q = (s) => dlg.querySelector(s);
-    const [sub, format, quality, loudness, lufs, rate] =
-      ["#bt-sub", "#bt-format", "#bt-quality", "#bt-loudness", "#bt-lufs", "#bt-rate"].map(q);
+    const [sub, format, quality, loudness, lufs, rate, artist] =
+      ["#bt-sub", "#bt-format", "#bt-quality", "#bt-loudness", "#bt-lufs", "#bt-rate", "#bt-artist"].map(q);
     const list = q(".bt-list");
     const bar = q(".nr-progress > div");
     const note = q(".dlg-note");
@@ -84,7 +82,8 @@
     for (const p of global.Loudness.PRESETS) loudness.add(new Option(global.Loudness.presetText(p), p[0]));
     loudness.add(new Option(L("Custom"), "custom"));
     sub.checked = last.subfolders;
-    format.value = last.format;
+    fillFormats(format, last.format);
+    artist.value = last.artist;
     loudness.value = last.loudness;
     lufs.value = last.lufs;
     rate.value = last.rate;
@@ -97,9 +96,8 @@
         path.textContent = path.title = last[which] || L("No folder chosen");
         path.classList.toggle("none", !last[which]);
       }
-      quality.innerHTML = "";
-      for (const [v, text] of QUALITY[format.value]) quality.add(new Option(L(text), v));
-      quality.value = String(last.quality[format.value]);
+      fillQuality(quality, format.value, last.quality[format.value]);
+      rate.disabled = format.value === "opus"; // always 48 kHz
       lufs.hidden = loudness.value !== "custom";
       const n = left().length;
       start.textContent = running ? L("Converting…")
@@ -175,8 +173,9 @@
       const preset = global.Loudness.PRESETS.find(([id]) => id === loudness.value);
       return {
         format: format.value,
-        [format.value === "mp3" ? "bitrate" : "bitDepth"]: Number(quality.value),
+        [FORMATS[format.value].setting]: Number(quality.value),
         sampleRate: Number(rate.value) || null,
+        artist: artist.value.trim() || null,
         targetLufs: preset ? preset[2] : loudness.value ? last.lufs : null,
       };
     }
@@ -252,11 +251,11 @@
       last.subfolders = sub.checked;
       scan();
     });
-    for (const field of [format, quality, loudness, lufs, rate]) {
+    for (const field of [format, quality, loudness, lufs, rate, artist]) {
       field.addEventListener("change", () => {
         lufs.value = last.lufs = Math.min(-6, Math.max(-36, Number(lufs.value) || -16));
         if (field === quality) last.quality[format.value] = Number(quality.value);
-        Object.assign(last, { format: format.value, loudness: loudness.value, rate: rate.value });
+        Object.assign(last, { format: format.value, loudness: loudness.value, rate: rate.value, artist: artist.value });
         reset(); // other settings, other files
         refresh();
       });

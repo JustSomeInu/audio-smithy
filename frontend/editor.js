@@ -61,6 +61,7 @@
     zoomFit: $("btn-zoom-fit"),
     zoomSel: $("btn-zoom-sel"),
     exportFmt: $("export-format"),
+    tags: $("btn-tags"),
     exportBtn: $("btn-export"),
     timeline: $("timeline"),
     ruler: $("ruler"),
@@ -199,7 +200,7 @@
 
       AE.discardAudio(meta.id).catch(() => {}); // the page has it now
       el.filename.value = meta.name || L("untitled");
-      show(buffer, { source: meta.source });
+      show(buffer, { source: meta.source, tags: meta.source.tags });
       flash(L("Loaded {name}", { name: file.name }), "ok");
     } catch (err) {
       fail(err, "open");
@@ -209,8 +210,9 @@
   }
 
   /** Start with `buffer` as the open file and an empty history. */
-  function show(buffer, { source = null, markers = [], playhead = 0 } = {}) {
+  function show(buffer, { source = null, markers = [], playhead = 0, tags = {} } = {}) {
     state.sourceInfo = source;
+    setTags(tags);
     state.undoStack = [];
     state.redoStack = [];
     state.unsaved = false;
@@ -222,6 +224,14 @@
     el.timeline.hidden = false;
     layout();
     zoomToFit();
+  }
+
+  /** Title and artist for the exported file, at first those of the opened one. */
+  function setTags({ title, artist }) {
+    state.tags = { title: title || "", artist: artist || "" };
+    const text = [title, artist].filter(Boolean).join(" · ");
+    el.tags.setAttribute("aria-pressed", String(!!text));
+    el.tags.dataset.tip = L("Title & artist") + (text ? `: ${text}` : "");
   }
 
   function setBuffer(buffer, peaks) {
@@ -641,7 +651,7 @@
     el.zoomSel.disabled = !has || !state.selection;
     el.zoomOut.disabled = !has || state.spp >= fitSpp();
     el.zoomIn.disabled = !has || state.spp <= MIN_SPP;
-    el.exportBtn.disabled = !has;
+    el.exportBtn.disabled = el.tags.disabled = !has;
     el.cut.disabled = !has || !state.selection;
     el.trim.disabled = !has;
     el.marker.disabled = el.sections.disabled = el.fx.disabled = !has;
@@ -1027,7 +1037,7 @@
         const no = String(all.findIndex((a) => a.start === s.start) + 1).padStart(digits, "0");
         const wav = AB.encodeWavBlob(AB.slice(buffer, s.start, s.end));
         const filename = `${base} - ${no}${s.name ? ` ${s.name}` : ""}`.replace(/[\\/]/g, "_");
-        saved.push(await AE.exportSection(wav, { format: fmt, filename }));
+        saved.push(await AE.exportSection(wav, { format: fmt, filename, tags: { ...state.tags, title: s.name || state.tags.title } }));
       }
       if (saved.length === all.length) state.unsaved = false;
       flash(Ln(saved.length, "Exported {n} file to {folder}", "Exported {n} files to {folder}", { folder }), "ok");
@@ -1207,8 +1217,8 @@
       await new Promise((r) => setTimeout(r, 30)); // let the overlay paint
       const wav = AB.encodeWavBlob(buffer);
       setBusy(L("Encoding {format}…", { format: label }));
-      // Simple Mode keeps the old defaults: WAV/FLAC 24-bit, MP3 320 kbps.
-      const res = await AE.exportAudio(wav, { format: fmt, filename: name });
+      // Without a quality: the defaults of `EncodeOptions::of`.
+      const res = await AE.exportAudio(wav, { format: fmt, filename: name, tags: state.tags });
       if (!res.path) return;
       if (state.buffer === buffer) state.unsaved = false;
       flash(L("Exported {name}", { name: res.file_name }), "ok");
@@ -1330,6 +1340,7 @@
   el.zoomFit.addEventListener("click", zoomToFit);
   el.zoomSel.addEventListener("click", zoomToSelection);
   el.exportBtn.addEventListener("click", exportAudio);
+  el.tags.addEventListener("click", () => window.Formats.openTags(state.tags, setTags));
   el.exportFmt.addEventListener("change", () => {
     savePrefs({ export_format: el.exportFmt.value });
     el.exportFmt.blur(); // hand keyboard shortcuts back to the editor
@@ -1404,6 +1415,7 @@
   /** What was set by the program follows a change of the language. */
   let untitled = "untitled"; // as in the page
   function changeLanguage() {
+    setTags(state.tags || {});
     if (el.filename.value === untitled) el.filename.value = L("untitled");
     untitled = L("untitled");
     updateInfo();

@@ -227,8 +227,6 @@ window.DE = {
   "Range": "Bereich",
   "Whole project": "Ganzes Projekt",
   "Selection": "Auswahl",
-  "Bit depth": "Bittiefe",
-  "Bitrate": "Bitrate",
   "As mixed": "Wie abgemischt",
   "{n} of {total} tracks": "{n} von {total} Spuren",
   "Stereo mix of {tracks}": "Stereomix aus {tracks}",
@@ -307,7 +305,7 @@ window.DE = {
 
   // Batch convert
   "Batch Convert": "Ordner umwandeln",
-  "Originals and existing files are never changed. Tags and cover art are not copied.": "Originale und vorhandene Dateien werden nie verändert. Tags und Titelbilder werden nicht übernommen.",
+  "Originals and existing files are never changed. Title and artist are kept, other tags and cover art are not.": "Originale und vorhandene Dateien werden nie verändert. Titel und Interpret bleiben erhalten, andere Tags und Titelbilder nicht.",
   "Folders": "Ordner",
   "Convert": "Umwandeln",
   "Save to": "Zielordner",
@@ -460,12 +458,12 @@ window.DE = {
   "ffmpeg did not report the loudness": "ffmpeg hat keine Lautheit gemeldet",
   "too many files named {stem}.{ext}": "Zu viele Dateien heißen {stem}.{ext}",
   "{name} is not a plain folder": "{name} ist kein gewöhnlicher Ordner",
-  "Format must be one of wav, mp3, flac": "Das Format muss WAV, MP3 oder FLAC sein",
+  "The format must be one of WAV, MP3, FLAC, M4A, Opus": "Das Format muss WAV, MP3, FLAC, M4A oder Opus sein",
   "Unsupported export format: {format}": "Nicht unterstütztes Exportformat: {format}",
   "Unsupported sample rate: {rate}": "Nicht unterstützte Abtastrate: {rate}",
   "WAV bit depth must be 16, 24 or 32 (float)": "Die Bittiefe für WAV muss 16, 24 oder 32 (Gleitkomma) sein",
   "FLAC bit depth must be 16 or 24": "Die Bittiefe für FLAC muss 16 oder 24 sein",
-  "MP3 bitrate must be one of {list}": "Die Bitrate für MP3 muss eine von {list} sein",
+  "The bitrate must be one of {list}": "Die Bitrate muss eine von {list} sein",
   "No export folder chosen": "Kein Exportordner ausgewählt",
   "No output folder chosen": "Kein Zielordner ausgewählt",
   "Choose a folder first": "Zuerst einen Ordner auswählen",
@@ -518,4 +516,13 @@ window.DE = {
   "Open the download page": "Download-Seite öffnen",
   "Tell me about new versions": "Neue Versionen melden",
   "Asks GitHub once at each start. Nothing is installed.": "Fragt bei jedem Start einmal bei GitHub nach. Installiert wird nichts.",
+
+  // Title and artist
+  "Title & artist": "Titel & Interpret",
+  "Title & Artist": "Titel & Interpret",
+  "Title": "Titel",
+  "Artist": "Interpret",
+  "optional": "freiwillig",
+  "As in each file": "Wie in jeder Datei",
+  "Written into exported files. Empty fields are left out.": "Wird in exportierte Dateien geschrieben. Leere Felder entfallen.",
 };

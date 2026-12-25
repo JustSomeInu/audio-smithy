@@ -16,7 +16,8 @@
 - **Crash recovery:** unsaved work is offered again after a crash.
 
 It opens WAV, MP3, FLAC, M4A, OGG, Opus, AIFF and many other formats, and the sound of videos.
-Audio files can also be opened with the app from the file manager. It writes WAV, FLAC and MP3.
+Audio files can also be opened with the app from the file manager. It writes WAV, FLAC, MP3, M4A (AAC) and Opus,
+with title and artist if wanted.
 
 Press `?` in the app for the keyboard shortcuts.
 

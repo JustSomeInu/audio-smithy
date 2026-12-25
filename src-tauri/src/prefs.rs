@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 const ALLOWED: &[(&str, &[&str])] = &[
     ("mode", &["simple", "advanced"]),
-    ("export_format", &["wav", "mp3", "flac"]),
+    ("export_format", &["wav", "mp3", "flac", "m4a", "opus"]),
     ("language", &["auto", "en", "de"]),
 ];
 

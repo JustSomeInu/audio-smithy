@@ -3,7 +3,7 @@
 //! replaced: a taken name gets a number, and results appear under their name only when complete.
 
 use crate::commands::{reserve_file, Scratch, MAX_BYTES};
-use crate::engine::{self, EncodeOptions, Res, Tools};
+use crate::engine::{self, EncodeOptions, Res, Tags, Tools};
 use crate::loudness;
 use serde::Serialize;
 use std::ffi::OsStr;
@@ -142,6 +142,7 @@ pub struct Job<'a> {
     pub input: &'a Path,
     pub rel: &'a Path,
     pub output: &'a Path,
+    /// Its tags replace those of the source.
     pub options: &'a EncodeOptions,
     pub target_lufs: Option<f64>,
 }
@@ -154,7 +155,7 @@ pub async fn convert(
     progress: &(dyn Fn(&'static str, f64) + Send + Sync),
     cancelled: impl std::future::Future<Output = ()>,
 ) -> Res<Converted> {
-    let ext = engine::export_format(&job.options.format).ok_or("Format must be one of wav, mp3, flac")?.ext;
+    let ext = engine::export_format(&job.options.format).ok_or(engine::NO_FORMAT)?.ext;
     let dir = &scratch.0;
     let encoded = dir.join(format!("out.{ext}"));
     let work = async {
@@ -178,8 +179,8 @@ pub async fn convert(
         }
         let mut result = (None, false);
         if let Some(target) = job.target_lufs {
-            if ext == "mp3" && info.channels > 2 {
-                // MP3 is stereo at most, and mixing down changes the loudness.
+            if engine::stereo_at_most(ext) && info.channels > 2 {
+                // Mixing down changes the loudness, so it comes first.
                 let stereo = dir.join("stereo.wav");
                 engine::downmix(tools, &wav, &stereo).await?;
                 wav = stereo;
@@ -195,7 +196,10 @@ pub async fn convert(
                 Err(e) => return Err(e),
             }
         }
-        engine::encode(tools, &wav, &encoded, job.options, Some(&|p| progress("encode", p))).await?;
+        let (own, kept) = (&job.options.tags, info.tags);
+        let tags = Tags { title: own.title.clone().or(kept.title), artist: own.artist.clone().or(kept.artist) };
+        let options = EncodeOptions { tags, ..job.options.clone() };
+        engine::encode(tools, &wav, &encoded, &options, Some(&|p| progress("encode", p))).await?;
         Ok(result)
     };
     let (loudness, unmeasurable) = tokio::select! {
@@ -247,7 +251,7 @@ mod tests {
     }
 
     async fn run(tools: &Tools, input: &Path, output: &Path, rel: &str, format: &str, target: Option<f64>) -> Res<Converted> {
-        let options = EncodeOptions { format: format.into(), ..Default::default() };
+        let options = EncodeOptions::of(format);
         let job = Job { input, rel: Path::new(rel), output, options: &options, target_lufs: target };
         convert(tools, job, Scratch(folder()), &|_, _| {}, std::future::pending()).await
     }
@@ -324,6 +328,20 @@ mod tests {
         fs::remove_file(wide).unwrap();
         let measured = loudness::measure(&tools, &out.join("wide.mp3")).await.unwrap().integrated.unwrap();
         assert!((measured + 16.0).abs() < 0.3, "{measured}");
+        // Title and artist are kept, or replaced by what was asked for.
+        let song = folder();
+        let tags = Tags::new(Some("Lied"), Some("Zoë"));
+        let source = EncodeOptions { tags: tags.clone(), ..EncodeOptions::of("flac") };
+        engine::encode(&tools, &dir.join("a.wav"), &song.join("s.flac"), &source, None).await.unwrap();
+        for format in ["m4a", "opus"] {
+            let made = run(&tools, &song, &song, "s.flac", format, None).await.unwrap().file_name;
+            assert_eq!(engine::probe(&tools, &song.join(made)).await.unwrap().tags, tags, "{format}");
+        }
+        let options = EncodeOptions { tags: Tags::new(None, Some("Ada")), ..EncodeOptions::of("mp3") };
+        let job = Job { input: &song, rel: Path::new("s.flac"), output: &song, options: &options, target_lufs: None };
+        convert(&tools, job, Scratch(folder()), &|_, _| {}, std::future::pending()).await.unwrap();
+        assert_eq!(engine::probe(&tools, &song.join("s.mp3")).await.unwrap().tags, Tags::new(Some("Lied"), Some("Ada")));
+        fs::remove_dir_all(song).unwrap();
         let r = run(&tools, &dir, &out, "blip.wav", "wav", Some(-16.0)).await.unwrap();
         assert!(r.unmeasurable && out.join("blip.wav").exists());
 

@@ -7,7 +7,7 @@
 
 use crate::batch;
 use crate::denoise::{self, NoiseProfile};
-use crate::engine::{self, EncodeOptions, MediaInfo, Tools};
+use crate::engine::{self, EncodeOptions, MediaInfo, Tags, Tools};
 use crate::loudness::{self, Loudness};
 use crate::record::{self, Recorder};
 use crate::recovery::{AudioSpec, Listing, Recovery};
@@ -178,6 +178,10 @@ fn header(request: &Request<'_>, name: &str) -> Option<String> {
 
 fn header_num<T: std::str::FromStr>(request: &Request<'_>, name: &str) -> Option<T> {
     header(request, name).and_then(|v| v.trim().parse().ok())
+}
+
+fn header_tags(request: &Request<'_>) -> Tags {
+    Tags::new(header(request, "x-title").as_deref(), header(request, "x-artist").as_deref())
 }
 
 /// File stem made safe for use as a download name.
@@ -360,7 +364,7 @@ pub struct ExportResult {
 }
 
 /// Body: rendered 32-bit float WAV. Headers: `x-format`, `x-filename`,
-/// `x-bit-depth`, `x-bitrate`, `x-sample-rate`. Asks where to save, then encodes.
+/// `x-bit-depth`, `x-bitrate`, `x-sample-rate`, `x-title`, `x-artist`. Asks where to save, then encodes.
 #[tauri::command]
 pub async fn export_audio(
     app: AppHandle,
@@ -370,13 +374,14 @@ pub async fn export_audio(
     finish::stop(&app);
     let bytes = raw_body(&request)?;
     let format = header(&request, "x-format").unwrap_or_else(|| "wav".into()).to_lowercase();
-    let fmt = engine::export_format(&format).ok_or("Format must be one of wav, mp3, flac")?;
-    let defaults = EncodeOptions::default();
+    let fmt = engine::export_format(&format).ok_or(engine::NO_FORMAT)?;
+    let defaults = EncodeOptions::of(&format);
     let opts = EncodeOptions {
-        format: format.clone(),
         bit_depth: header_num(&request, "x-bit-depth").unwrap_or(defaults.bit_depth),
         bitrate: header_num(&request, "x-bitrate").unwrap_or(defaults.bitrate),
         sample_rate: header_num(&request, "x-sample-rate"),
+        tags: header_tags(&request),
+        ..defaults
     };
     let stem = safe_stem(&format!("{}.x", header(&request, "x-filename").unwrap_or_default()), "edit");
     let file_name = format!("{stem}.{}", fmt.ext);
@@ -443,7 +448,8 @@ pub async fn pick_export_folder(window: tauri::WebviewWindow, state: State<'_, A
     Ok(shown)
 }
 
-/// Body: 32-bit float WAV of one section. Headers: `x-format`, `x-filename`.
+/// Body: 32-bit float WAV of one section. Headers: `x-format`, `x-filename`,
+/// `x-title`, `x-artist`.
 /// Encodes it into the folder chosen in `pick_export_folder`.
 #[tauri::command]
 pub async fn export_section(
@@ -454,9 +460,9 @@ pub async fn export_section(
     let folder = state.export_folder.lock().map_err(|e| e.to_string())?.clone().ok_or("No export folder chosen")?;
     let bytes = raw_body(&request)?;
     let format = header(&request, "x-format").unwrap_or_else(|| "wav".into()).to_lowercase();
-    let fmt = engine::export_format(&format).ok_or("Format must be one of wav, mp3, flac")?;
+    let fmt = engine::export_format(&format).ok_or(engine::NO_FORMAT)?;
     let stem = safe_stem(&format!("{}.x", header(&request, "x-filename").unwrap_or_default()), "section");
-    let opts = EncodeOptions { format, ..Default::default() };
+    let opts = EncodeOptions { tags: header_tags(&request), ..EncodeOptions::of(&format) };
     let tools = state.tools()?.clone();
 
     let job = Scratch(state.job_dir("export")?);
@@ -858,6 +864,8 @@ pub struct BatchOptions {
     bitrate: Option<u32>,
     sample_rate: Option<u32>,
     target_lufs: Option<f64>,
+    /// Instead of the one in each file.
+    artist: Option<String>,
 }
 
 /// Convert file number `index` of the last scan. `run` is the number `cancel_batch` refers to.
@@ -875,12 +883,13 @@ pub async fn convert_batch_file(
         let rel = batch.files.get(index).cloned().ok_or("Unknown file")?;
         (batch.input.clone().ok_or("Choose a folder first")?, batch.output.clone().ok_or("No output folder chosen")?, rel)
     };
-    let defaults = EncodeOptions::default();
+    let defaults = EncodeOptions::of(&options.format);
     let encode = EncodeOptions {
-        format: options.format,
         bit_depth: options.bit_depth.unwrap_or(defaults.bit_depth),
         bitrate: options.bitrate.unwrap_or(defaults.bitrate),
         sample_rate: options.sample_rate,
+        tags: Tags::new(None, options.artist.as_deref()),
+        ..defaults
     };
     let tools = state.tools()?.clone();
     let scratch = Scratch(state.job_dir("batch")?);

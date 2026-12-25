@@ -472,7 +472,7 @@ mod tests {
         let profile = NoiseProfile::learn(&[hiss[..24_000].to_vec()], rate).unwrap();
         let out = &reduce(std::slice::from_ref(&hiss), rate, &profile, 24.0)[0];
         // Right from the first sample to the last.
-        let blocks: Vec<f64> = out.chunks_exact(1024).map(rms_db).collect();
+        let blocks: Vec<f64> = out.as_chunks::<1024>().0.iter().map(|b| b.as_slice()).map(rms_db).collect();
         let loudest = blocks.iter().copied().fold(f64::MIN, f64::max);
         assert!(loudest - rms_db(out) < 2.5, "{}", loudest - rms_db(out));
     }
