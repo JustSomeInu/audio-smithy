@@ -1,0 +1,211 @@
+name: Build & Release
+
+# A v* tag builds, checks and publishes a release. The tag must be the app's version.
+# A manual run only builds; its installers are kept as workflow artifacts for a few days.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    name: Draft release
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the tag matches the app's version
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version src-tauri/tauri.conf.json)"
+          cargo="$(sed -n 's/^version = "\([^"]*\)".*/\1/p' src-tauri/Cargo.toml | head -n1)"
+          if [ "$TAG" != "v$version" ] || [ "$cargo" != "$version" ]; then
+            echo "::error::The tag is $TAG, but tauri.conf.json has version $version and Cargo.toml $cargo. Make all three the same, commit, and tag that commit."
+            exit 1
+          fi
+
+      # The builds attach their files to this draft, so no workflow artifacts are
+      # stored. It stays a draft until the publish job has all of them.
+      - name: Create the draft release
+        run: |
+          set -euo pipefail
+          state="$(gh release view "$TAG" --json isDraft,assets --jq '"\(.isDraft) \(.assets | length)"' 2>/dev/null || echo none)"
+          case "$state" in
+            none) ;;
+            "true "*) echo "Using the draft that is already there."; exit 0 ;;
+            "false 0") gh release edit "$TAG" --draft=true; exit 0 ;; # made by hand, still without files
+            *) echo "::error::$TAG is already published. Raise the version and use a new tag."; exit 1 ;;
+          esac
+          sed "s/VERSION/${TAG#v}/g" > notes.md <<'EOF'
+          Audio editor with ffmpeg included.
+
+          | System | File |
+          | --- | --- |
+          | macOS (Apple chip) | `Audio-Smithy_VERSION_aarch64.dmg` |
+          | Windows (64-bit) | `Audio-Smithy_VERSION_x64-setup.exe` |
+          | Linux (64-bit) | `Audio-Smithy_VERSION_amd64.AppImage` |
+
+          The app is not signed with a paid certificate, so macOS and Windows warn at the [first start](https://github.com/JustSomeInu/audio-smithy#first-start). `SHA256SUMS.txt` has the checksums of the three files.
+          EOF
+          gh release create "$TAG" --verify-tag --draft --title "Audio Smithy $TAG" --notes-file notes.md --generate-notes
+
+  build:
+    name: ${{ matrix.name }}
+    needs: draft
+    # Manual runs skip the draft job and still build.
+    if: ${{ !cancelled() && (needs.draft.result == 'success' || needs.draft.result == 'skipped') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple Silicon)
+            os: macos-latest
+            triple: aarch64-apple-darwin
+            bundles: dmg
+            exe: minimalist-audio-editor
+          - name: Windows (x64)
+            os: windows-latest
+            triple: x86_64-pc-windows-msvc
+            bundles: nsis
+            exe: minimalist-audio-editor.exe
+          - name: Linux (x64)
+            os: ubuntu-latest
+            triple: x86_64-unknown-linux-gnu
+            bundles: appimage
+            exe: minimalist-audio-editor
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Linux build dependencies (WebKitGTK 4.1)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev \
+            libxdo-dev libssl-dev patchelf build-essential file libasound2-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.triple }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download static ffmpeg / ffprobe sidecars
+        shell: bash
+        run: scripts/fetch_ffmpeg.sh ${{ matrix.triple }}
+
+      - name: Engine tests (against the sidecars)
+        working-directory: src-tauri
+        run: cargo test --release --locked
+
+      # Build only: the release is published by the publish job, after every
+      # platform has passed its self-test. (tauri-action's own release
+      # creation is refused with this repo's GITHUB_TOKEN.)
+      - name: Build installers
+        uses: tauri-apps/tauri-action@v0
+        with:
+          tauriScript: npx --yes @tauri-apps/cli@^2
+          args: --target ${{ matrix.triple }} --bundles ${{ matrix.bundles }}
+
+      - name: Self-test the built app with its bundled sidecars
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          bin="src-tauri/target/${{ matrix.triple }}/release/${{ matrix.exe }}"
+          "$bin" --self-test selftest.json
+          grep -q '"sidecar": true' selftest.json
+
+      - name: Self-test the built app with its bundled sidecars (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # GUI-subsystem exe: Start-Process -Wait gives us its exit code.
+          $bin = "src-tauri\target\${{ matrix.triple }}\release\${{ matrix.exe }}"
+          $p = Start-Process -FilePath $bin -ArgumentList '--self-test','selftest.json' -Wait -PassThru
+          Get-Content selftest.json
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+          if (-not (Select-String -Path selftest.json -Pattern '"sidecar": true' -Quiet)) { exit 1 }
+
+      # Tauri writes "Audio Smithy_1.0.0_..."; the release files have no spaces.
+      - name: Give the installer its release name
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          found=(src-tauri/target/${{ matrix.triple }}/release/bundle/{dmg/*.dmg,nsis/*.exe,appimage/*.AppImage})
+          [ "${#found[@]}" -eq 1 ] || { echo "::error::expected one installer, found ${#found[@]}: ${found[*]-}"; exit 1; }
+          file="$(basename "${found[0]}" | tr ' ' '-')"
+          case "$file" in
+            Audio-Smithy_*_aarch64.dmg | Audio-Smithy_*_x64-setup.exe | Audio-Smithy_*_amd64.AppImage) ;;
+            *) echo "::error::unexpected file name $file"; exit 1 ;;
+          esac
+          mkdir -p release
+          cp "${found[0]}" "release/$file"
+
+      - name: Attach the installer to the draft release
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" release/* --clobber
+
+      # Manual runs only: artifacts count against the account's storage quota.
+      - name: Keep the installer of a manual run
+        if: github.event_name != 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.triple }}
+          path: release/*
+          if-no-files-found: error
+          retention-days: 3
+
+  # Runs only when every build succeeded. Otherwise the release stays a draft.
+  publish:
+    name: Publish release
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      # Smithy Hub finds the files by the ends of their names.
+      - name: Check the files and add SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --dir release
+          cd release
+          rm -f SHA256SUMS.txt
+          name="Audio-Smithy_${TAG#v}"
+          files=("${name}_aarch64.dmg" "${name}_amd64.AppImage" "${name}_x64-setup.exe")
+          if ! diff <(printf '%s\n' "${files[@]}" | sort) <(printf '%s\n' * | sort); then
+            echo "::error::The draft must have exactly these files: ${files[*]}"
+            exit 1
+          fi
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          gh release upload "$TAG" SHA256SUMS.txt --clobber
+
+      - name: Publish
+        run: gh release edit "$TAG" --draft=false --latest

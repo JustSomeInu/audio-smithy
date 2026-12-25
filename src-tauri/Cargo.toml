@@ -1,0 +1,37 @@
+[package]
+name = "minimalist-audio-editor"
+version = "1.0.0"
+description = "Audio Smithy — Web Audio UI on a native Rust + FFmpeg backend"
+edition = "2021"
+license = "GPL-3.0-or-later"
+rust-version = "1.89"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+ureq = "3"
+tauri = { version = "2", features = [] }
+# On Linux the file windows of the desktop itself (KDE, GNOME…), not GTK's.
+tauri-plugin-dialog = { version = "2", default-features = false, features = ["xdg-portal"] }
+tauri-plugin-single-instance = "2.5"
+tauri-plugin-window-state = "2.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["process", "io-util", "fs", "rt-multi-thread", "sync", "time", "macros"] }
+dirs = "6"
+cpal = "0.18.2"
+ringbuf = "0.6.0"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+regex = "1"
+tauri = { version = "2", features = ["test"] }
+tempfile = "3"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true
+panic = "abort"

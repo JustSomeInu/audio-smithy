@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Audio Smithy</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+      <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-spectrogram" viewBox="0 0 24 24"><path d="M3 20h18M4 16h3M4 12h3M10 16h4M10 12h4M10 8h4M10 4h4M17 16h3M17 12h3M17 8h3"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-loop" viewBox="0 0 24 24"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></symbol>
+      <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.12 15.88"/><path d="M14.47 14.48L20 20"/><path d="M8.12 8.12L12 12"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+      <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35M11 8v6M8 11h6"/></symbol>
+      <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35M8 11h6"/></symbol>
+      <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+      <symbol id="i-zoom-sel" viewBox="0 0 24 24"><path d="M4 4v16M20 4v16M8 12h8"/><path d="M10.5 9.5L8 12l2.5 2.5M13.5 9.5L16 12l-2.5 2.5"/></symbol>
+      <symbol id="i-trim" viewBox="0 0 24 24"><path d="M6 2v16h16"/><path d="M2 6h16v16"/></symbol>
+      <symbol id="i-marker" viewBox="0 0 24 24"><path d="M6 21V4h12l-3 4.5L18 13H6"/></symbol>
+      <symbol id="i-sections" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM9 5v14M15 5v14"/></symbol>
+      <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></symbol>
+      <symbol id="i-split" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M5 8l-3 4 3 4"/><path d="M19 8l3 4-3 4"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-fx" viewBox="0 0 24 24"><path d="M4 18c3 0 3-12 6-12s3 12 6 12 3-6 4-6"/></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><path d="M4 10.5h3v3H4zM10.5 10.5h3v3h-3zM17 10.5h3v3h-3z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="toolbar" role="toolbar" aria-label="Editor toolbar">
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <input id="filename" class="filename" type="text" value="untitled" spellcheck="false"
+             aria-label="File name" title="File name used for export">
+    </div>
+
+    <div class="mode-toggle" role="radiogroup" aria-label="Editor mode">
+      <button id="mode-simple" class="mode-btn" role="radio" aria-checked="true">Simple</button>
+      <button id="mode-advanced" class="mode-btn" role="radio" aria-checked="false">Advanced</button>
+    </div>
+
+    <div class="tools simple-only">
+    <div class="group">
+      <button id="btn-open" class="btn" data-tip="Open audio file [⌘O]">
+        <svg><use href="#i-open"/></svg><span>Open</span>
+      </button>
+      <button id="btn-record" class="btn record" data-tip="Record from a microphone [R]">
+        <svg><use href="#i-record"/></svg><span>Record</span>
+      </button>
+    </div>
+
+    <div class="group transport">
+      <button id="btn-play" class="btn icon play" data-tip="Play / Pause [Space]" disabled>
+        <svg class="ico-play"><use href="#i-play"/></svg>
+        <svg class="ico-pause"><use href="#i-pause"/></svg>
+      </button>
+      <button id="btn-stop" class="btn icon" data-tip="Stop &amp; return [Enter]" disabled>
+        <svg><use href="#i-stop"/></svg>
+      </button>
+      <button id="btn-loop" class="btn icon toggle" data-tip="Loop [L]" aria-pressed="false" disabled>
+        <svg><use href="#i-loop"/></svg>
+      </button>
+    </div>
+
+    <div class="group">
+      <button id="btn-cut" class="btn scissors" data-tip="Cut Selection [Backspace]" disabled>
+        <svg><use href="#i-scissors"/></svg><span>Cut</span>
+      </button>
+      <button id="btn-trim" class="btn icon" data-tip="Trim to selection, or trim silent ends [T]" disabled>
+        <svg><use href="#i-trim"/></svg>
+      </button>
+      <button id="btn-undo" class="btn icon" data-tip="Undo [⌘Z]" disabled>
+        <svg><use href="#i-undo"/></svg>
+      </button>
+      <button id="btn-redo" class="btn icon" data-tip="Redo [⌘⇧Z]" disabled>
+        <svg><use href="#i-redo"/></svg>
+      </button>
+    </div>
+
+    <div class="group">
+      <button id="btn-marker" class="btn icon" data-tip="Add / remove marker at playhead [M]" disabled>
+        <svg><use href="#i-marker"/></svg>
+      </button>
+      <button id="btn-sections" class="btn icon" data-tip="Markers &amp; split export [⌘⇧E]" disabled>
+        <svg><use href="#i-sections"/></svg>
+      </button>
+      <div class="menu-wrap">
+        <button id="btn-fx" class="btn icon" aria-haspopup="menu" aria-expanded="false" data-tip="Noise &amp; loudness" disabled>
+          <svg><use href="#i-fx"/></svg>
+        </button>
+        <div id="fx-menu" class="menu" role="menu" hidden>
+          <div class="menu-label">Apply to whole file</div>
+          <button id="fx-noise" class="menu-item" role="menuitem"><span>Reduce Noise…</span><span class="hint">N</span></button>
+          <button id="fx-loudness" class="menu-item" role="menuitem"><span>Normalize Loudness…</span><span class="hint">U</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="group">
+      <button id="btn-zoom-out" class="btn icon" data-tip="Zoom out [−]" disabled>
+        <svg><use href="#i-zoom-out"/></svg>
+      </button>
+      <button id="btn-zoom-in" class="btn icon" data-tip="Zoom in [+]" disabled>
+        <svg><use href="#i-zoom-in"/></svg>
+      </button>
+      <button id="btn-zoom-sel" class="btn icon" data-tip="Zoom to selection [Z]" disabled>
+        <svg><use href="#i-zoom-sel"/></svg>
+      </button>
+      <button id="btn-zoom-fit" class="btn icon" data-tip="Zoom to fit [0]" disabled>
+        <svg><use href="#i-fit"/></svg>
+      </button>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="group export">
+      <select id="export-format" aria-label="Export format">
+        <option value="wav">WAV · 24-bit</option>
+        <option value="mp3">MP3 · 320 kbps</option>
+        <option value="flac">FLAC · 24-bit</option>
+      </select>
+      <button id="btn-export" class="btn primary" data-tip="Export [⌘E]" disabled>
+        <svg><use href="#i-export"/></svg><span>Export</span>
+      </button>
+    </div>
+    </div>
+
+    <!-- ---------------------------------------------- Advanced toolbar -->
+    <div class="tools advanced-only">
+      <div class="group">
+        <button id="adv-open" class="btn" data-tip="Import audio as new track [⌘O]">
+          <svg><use href="#i-open"/></svg><span>Import</span>
+        </button>
+        <button id="adv-record" class="btn record" data-tip="Record from a microphone [R]">
+          <svg><use href="#i-record"/></svg><span>Record</span>
+        </button>
+      </div>
+
+      <div class="group transport">
+        <button id="adv-play" class="btn icon play" data-tip="Play / Pause [Space]">
+          <svg class="ico-play"><use href="#i-play"/></svg>
+          <svg class="ico-pause"><use href="#i-pause"/></svg>
+        </button>
+        <button id="adv-stop" class="btn icon" data-tip="Stop &amp; return [Enter]">
+          <svg><use href="#i-stop"/></svg>
+        </button>
+        <button id="adv-loop" class="btn icon toggle" data-tip="Loop [L]" aria-pressed="false">
+          <svg><use href="#i-loop"/></svg>
+        </button>
+        <div class="meter" data-tip="Master peak level (click to reset clip)">
+          <canvas id="adv-meter" width="168" height="30"></canvas>
+        </div>
+      </div>
+
+      <div class="group">
+        <button id="adv-cut" class="btn scissors" data-tip="Cut Selection [Backspace]" disabled>
+          <svg><use href="#i-scissors"/></svg><span>Cut</span>
+        </button>
+        <button id="adv-split" class="btn icon" data-tip="Split clip at playhead [⌘B]">
+          <svg><use href="#i-split"/></svg>
+        </button>
+        <button id="adv-undo" class="btn icon" data-tip="Undo [⌘Z]" disabled>
+          <svg><use href="#i-undo"/></svg>
+        </button>
+        <button id="adv-redo" class="btn icon" data-tip="Redo [⌘⇧Z]" disabled>
+          <svg><use href="#i-redo"/></svg>
+        </button>
+      </div>
+
+      <div class="group">
+        <div class="menu-wrap">
+          <button id="adv-fx" class="btn" aria-haspopup="menu" aria-expanded="false" data-tip="Effects (selection or active track)">
+            <svg><use href="#i-fx"/></svg><span>Effects</span><svg class="chev"><use href="#i-chevron"/></svg>
+          </button>
+          <div id="adv-fx-menu" class="menu" role="menu" hidden></div>
+        </div>
+      </div>
+
+      <div class="group">
+        <button id="adv-zoom-out" class="btn icon" data-tip="Zoom out [−]">
+          <svg><use href="#i-zoom-out"/></svg>
+        </button>
+        <button id="adv-zoom-in" class="btn icon" data-tip="Zoom in [+]">
+          <svg><use href="#i-zoom-in"/></svg>
+        </button>
+        <button id="adv-zoom-sel" class="btn icon" data-tip="Zoom to selection [Z]" disabled>
+          <svg><use href="#i-zoom-sel"/></svg>
+        </button>
+        <button id="adv-zoom-fit" class="btn icon" data-tip="Zoom to fit [0]">
+          <svg><use href="#i-fit"/></svg>
+        </button>
+        <button id="adv-spectrogram" class="btn icon toggle" data-tip="Spectrogram: show the frequencies [S]" aria-pressed="false">
+          <svg><use href="#i-spectrogram"/></svg>
+        </button>
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="group export">
+        <button id="adv-export" class="btn primary" data-tip="Mixdown &amp; export [⌘E]" disabled>
+          <svg><use href="#i-export"/></svg><span>Export Mix</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="stage" class="stage simple-only">
+    <div id="timeline" class="timeline" hidden>
+      <canvas id="ruler" class="ruler"></canvas>
+      <div id="lane" class="lane">
+        <canvas id="wave" class="wave"></canvas>
+        <canvas id="overlay" class="overlay"></canvas>
+        <!-- transparent native scroller on top: drives horizontal scroll + receives pointer input -->
+        <div id="scroller" class="scroller"><div id="scroll-content" class="scroll-content"></div></div>
+      </div>
+    </div>
+
+    <div id="dropzone" class="dropzone">
+      <div class="dropzone-inner">
+        <div class="drop-icon"><svg><use href="#i-open"/></svg></div>
+        <p class="drop-title">Drop audio here</p>
+        <p class="drop-sub">WAV · MP3 · FLAC · M4A · OGG · MP4</p>
+        <button id="btn-browse" class="btn primary">Choose file…</button>
+        <button id="btn-record-first" class="btn">Record…</button>
+        <button id="btn-batch" class="btn">Convert a folder…</button>
+      </div>
+    </div>
+
+    <div id="busy" class="busy" hidden>
+      <div class="busy-bar"></div>
+      <span id="busy-text">Decoding…</span>
+    </div>
+  </main>
+
+  <footer class="statusbar simple-only">
+    <div class="readout">
+      <span class="label">Position</span>
+      <span id="t-pos" class="tc">00:00.000</span>
+    </div>
+    <div class="readout sel">
+      <span class="label">Start</span><span id="t-sel-start" class="tc dim">--:--.---</span>
+      <span class="label">End</span><span id="t-sel-end" class="tc dim">--:--.---</span>
+      <span class="label">Length</span><span id="t-sel-len" class="tc dim">--:--.---</span>
+    </div>
+    <div class="readout">
+      <span class="label">Total</span>
+      <span id="t-total" class="tc">00:00.000</span>
+    </div>
+    <div class="spacer"></div>
+    <span id="info" class="info"></span>
+    <span id="message" class="message" role="status" aria-live="polite"></span>
+    <button class="btn small keys-btn report-btn" hidden>Copy error report</button>
+    <button class="btn small keys-btn update-btn" data-tip="Open the download page" hidden></button>
+    <div class="status-btns">
+      <button class="btn small keys-btn more-btn" data-tip="More" aria-haspopup="menu" aria-expanded="false"><svg><use href="#i-more"/></svg></button>
+      <button id="btn-keys" class="btn small keys-btn" data-tip="Keyboard shortcuts [?]" aria-haspopup="dialog">?</button>
+    </div>
+  </footer>
+
+  <!-- ------------------------------------------------ Advanced stage -->
+  <main id="adv-stage" class="adv-stage advanced-only">
+    <div class="adv-corner">
+      <button id="adv-add-track" class="btn small" data-tip="Add empty track">
+        <svg><use href="#i-plus"/></svg><span>Track</span>
+      </button>
+    </div>
+    <canvas id="adv-ruler" class="adv-ruler"></canvas>
+    <div id="adv-tracks" class="adv-tracks">
+      <div id="adv-empty" class="adv-empty">
+        <p class="drop-title">Drop audio files to add tracks</p>
+        <p class="drop-sub">or use Import or Record · each file becomes its own track</p>
+      </div>
+    </div>
+    <div class="adv-hscroll-corner"></div>
+    <div id="adv-hscroll" class="adv-hscroll"><div id="adv-hscroll-content"></div></div>
+    <div id="adv-playhead" class="adv-playhead" hidden></div>
+    <div id="adv-busy" class="busy" hidden>
+      <div class="busy-bar"></div>
+      <span id="adv-busy-text">Working…</span>
+    </div>
+  </main>
+
+  <footer class="statusbar advanced-only">
+    <div class="readout">
+      <span class="label">Position</span>
+      <span id="adv-t-pos" class="tc">00:00.000</span>
+    </div>
+    <div class="readout sel">
+      <span class="label">Start</span><span id="adv-t-sel-start" class="tc dim">--:--.---</span>
+      <span class="label">End</span><span id="adv-t-sel-end" class="tc dim">--:--.---</span>
+      <span class="label">Length</span><span id="adv-t-sel-len" class="tc dim">--:--.---</span>
+    </div>
+    <div class="readout">
+      <span class="label">Project</span>
+      <span id="adv-t-total" class="tc">00:00.000</span>
+    </div>
+    <div class="spacer"></div>
+    <span id="adv-info" class="info"></span>
+    <span id="adv-message" class="message" role="status" aria-live="polite"></span>
+    <button class="btn small keys-btn report-btn" hidden>Copy error report</button>
+    <button class="btn small keys-btn update-btn" data-tip="Open the download page" hidden></button>
+    <div class="status-btns">
+      <button class="btn small keys-btn more-btn" data-tip="More" aria-haspopup="menu" aria-expanded="false"><svg><use href="#i-more"/></svg></button>
+      <button id="adv-keys" class="btn small keys-btn" data-tip="Keyboard shortcuts [?]" aria-haspopup="dialog">?</button>
+    </div>
+  </footer>
+
+  <div id="more-menu" class="menu more-menu" role="menu" hidden>
+    <button class="menu-item" role="menuitem" data-open="batch">Batch Convert…</button>
+    <button class="menu-item" role="menuitem" data-open="recovery">Crash Recovery…</button>
+    <button class="menu-item" role="menuitem" data-open="settings">Settings…</button>
+  </div>
+
+  <dialog id="fx-dialog" class="dialog"></dialog>
+  <dialog id="noise-dialog" class="dialog noise-dialog"></dialog>
+  <dialog id="loudness-dialog" class="dialog loudness-dialog"></dialog>
+  <dialog id="sections-dialog" class="dialog sections-dialog"></dialog>
+  <dialog id="batch-dialog" class="dialog batch-dialog"></dialog>
+  <dialog id="record-dialog" class="dialog record-dialog"></dialog>
+  <dialog id="recovery-dialog" class="dialog recovery-dialog"></dialog>
+  <dialog id="keys-dialog" class="dialog keys-dialog"></dialog>
+  <dialog id="mix-dialog" class="dialog"></dialog>
+  <dialog id="settings-dialog" class="dialog settings-dialog"></dialog>
+  <dialog id="ask-dialog" class="dialog ask-dialog"></dialog>
+  <dialog id="sleep-dialog" class="dialog sleep-dialog" aria-labelledby="sleep-title">
+    <form method="dialog">
+      <h2 id="sleep-title" class="dlg-title">Finished</h2>
+      <p>The computer goes to sleep in</p>
+      <div id="sleep-left" class="sleep-left"></div>
+      <button type="submit" class="btn primary">Cancel</button>
+    </form>
+  </dialog>
+
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+
+  <script src="de.js"></script>
+  <script src="i18n.js"></script>
+  <script src="bridge.js"></script>
+  <script src="desktop.js"></script>
+  <script src="audio_buffer.js"></script>
+  <script src="sections.js"></script>
+  <script src="noise.js"></script>
+  <script src="loudness.js"></script>
+  <script src="editor.js"></script>
+  <script src="meters.js"></script>
+  <script src="effects.js"></script>
+  <script src="spectrogram.js"></script>
+  <script src="advanced.js"></script>
+  <script src="recovery.js"></script>
+  <script src="record.js"></script>
+  <script src="batch.js"></script>
+  <script src="menu.js"></script>
+  <script src="shortcuts.js"></script>
+</body>
+</html>

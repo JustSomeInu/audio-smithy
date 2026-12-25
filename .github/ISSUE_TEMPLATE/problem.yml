@@ -1,0 +1,43 @@
+name: Report a problem
+description: Something in Audio Smithy does not work as it should.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everyone can read this page. Please leave out private file names, links and passwords, also in pictures.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: What did you do, and what went wrong?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Audio Smithy
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - macOS
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report from the app
+      description: If the app shows an error, press "Copy error report" there and paste the text here.
+      render: text

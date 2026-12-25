@@ -1,0 +1,73 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Audio Smithy",
+  "version": "1.0.0",
+  "identifier": "app.audio-editor.desktop",
+  "build": {
+    "frontendDist": "../frontend"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Audio Smithy",
+        "width": 1280,
+        "height": 840,
+        "minWidth": 900,
+        "minHeight": 560,
+        "center": true,
+        "visible": false,
+        "backgroundColor": "#0e0e0e",
+        "theme": "Dark",
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "resources": { "../LICENSE": "LICENSE" },
+    "targets": ["dmg", "appimage", "nsis"],
+    "category": "Music",
+    "shortDescription": "Minimalist audio & multitrack editor",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "fileAssociations": [
+      { "ext": ["wav", "w64"], "name": "WAV audio", "mimeType": "audio/x-wav", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["mp3", "mp2"], "name": "MP3 audio", "mimeType": "audio/mpeg", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["flac"], "name": "FLAC audio", "mimeType": "audio/flac", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["m4a", "m4b"], "name": "MPEG-4 audio", "mimeType": "audio/mp4", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["aac"], "name": "AAC audio", "mimeType": "audio/aac", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["ogg", "oga"], "name": "Ogg audio", "mimeType": "audio/ogg", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["opus"], "name": "Opus audio", "mimeType": "audio/x-opus+ogg", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["aif", "aiff", "aifc"], "name": "AIFF audio", "mimeType": "audio/x-aiff", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["wma"], "name": "Windows Media audio", "mimeType": "audio/x-ms-wma", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["mka"], "name": "Matroska audio", "mimeType": "audio/x-matroska", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["caf"], "name": "Core Audio", "mimeType": "audio/x-caf", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["amr"], "name": "AMR audio", "mimeType": "audio/AMR", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["ac3"], "name": "AC-3 audio", "mimeType": "audio/ac3", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["ape"], "name": "Monkey's Audio", "mimeType": "audio/x-ape", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["wv"], "name": "WavPack audio", "mimeType": "audio/x-wavpack", "role": "Editor", "rank": "Alternate" },
+      { "ext": ["au"], "name": "AU audio", "mimeType": "audio/basic", "role": "Editor", "rank": "Alternate" }
+    ],
+    "externalBin": ["binaries/ffmpeg", "binaries/ffprobe"],
+    "macOS": {
+      "signingIdentity": "-",
+      "entitlements": "Entitlements.plist",
+      "minimumSystemVersion": "11.0"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

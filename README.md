@@ -1,0 +1,102 @@
+# Audio Smithy
+
+**Cut, clean up and convert audio.** For macOS, Windows and Linux, in English and German.
+
+![Audio Smithy](assets/screenshot.webp)
+
+## What it does
+
+- **Simple:** open or drop a file, select a part, cut it, export. Also trims silent ends, reduces
+  background noise, brings the loudness to a target, and splits a recording at markers.
+- **Advanced:** several tracks with clips to move, split and fade, a mixer, effects and a mixdown. The
+  tracks can be shown as waveforms or as spectrograms.
+- **Convert a folder:** many files at once, with a loudness target if wanted (also under "⋯").
+- **Record:** press Record (or `R`), then Stop. The recording opens as the current file, or as a new clip
+  in Advanced, where the microphone and its level can be chosen. It is written to disk as it runs.
+- **Crash recovery:** unsaved work is offered again after a crash.
+
+It opens WAV, MP3, FLAC, M4A, OGG, Opus, AIFF and many other formats, and the sound of videos.
+Audio files can also be opened with the app from the file manager. It writes WAV, FLAC and MP3.
+
+Press `?` in the app for the keyboard shortcuts.
+
+## Download
+
+Take the file for your system from the [latest release](https://github.com/JustSomeInu/audio-smithy/releases/latest). Everything the app needs is included.
+
+| System | File |
+| --- | --- |
+| macOS (Apple chip) | `Audio-Smithy_<version>_aarch64.dmg` |
+| Windows (64-bit) | `Audio-Smithy_<version>_x64-setup.exe` |
+| Linux (64-bit) | `Audio-Smithy_<version>_amd64.AppImage` |
+
+[Smithy Hub](https://github.com/JustSomeInu/smithy-hub/releases/latest) installs and updates all Smithy apps in one place.
+
+To check a download, put `SHA256SUMS.txt` from the same page next to it and run
+`sha256sum -c --ignore-missing SHA256SUMS.txt` (macOS: `shasum -a 256 -c --ignore-missing SHA256SUMS.txt`).
+On Windows, compare the result of `Get-FileHash <file>` in PowerShell with the list.
+
+### First start
+
+The apps are not signed with a paid certificate, so macOS and Windows warn once.
+
+- **macOS:** open the app and close the warning. Then go to **System Settings → Privacy & Security**,
+  scroll down to the note about Audio Smithy and choose **Open Anyway**.
+- **Windows:** when SmartScreen appears, choose **More info**, then **Run anyway**.
+- **Linux:** make the `.AppImage` executable (file properties, or `chmod +x`) and start it.
+
+### Updating
+
+Install the new version over the old one: run the new `-setup.exe`, replace the app in
+Applications, or swap the `.AppImage`. Settings are kept.
+
+## How to use it
+
+1. Drop an audio file or a video on the window, or press **Record**.
+2. Drag over the waveform to select a part. Cut it out, or keep only that part.
+3. Choose a format at the top right and press the export button next to it.
+
+`Space` plays and pauses, and undo brings back any edit. **Advanced** adds several tracks, a mixer and
+effects.
+
+## Privacy
+
+Audio never leaves the computer. Once per start the app asks GitHub whether there is a newer version. This can be turned off, and nothing is installed by itself.
+
+## Good to know
+
+### Settings
+
+The language (English or German) follows the system and can be set under "⋯" → Settings.
+
+In Advanced, the same place has: play a sound, open the folder or put the computer to sleep when a batch
+conversion or a mixdown is finished. All of it is off at first.
+
+If something goes wrong, **Copy error report** puts a short text on the clipboard: version, system and
+error, without file names or folders. Nothing is sent anywhere.
+
+## For developers
+
+Built with Rust, [Tauri v2](https://v2.tauri.app) and plain JavaScript.
+
+```bash
+scripts/fetch_ffmpeg.sh        # ffmpeg and ffprobe -> src-tauri/binaries/
+cd src-tauri && cargo tauri dev
+cargo test
+```
+
+### Releases
+
+Set the version in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, commit, and push the tag `v<version>`.
+`.github/workflows/build-releases.yml` stops if the two do not match. It builds the three files into a draft,
+adds `SHA256SUMS.txt` and publishes the release once every build has succeeded. Started by hand,
+the workflow only builds and keeps the files for a few days, without a release.
+
+## License
+
+Copyright © 2026 JustSomeInu. Free software under the [GNU General Public License](LICENSE), version 3 or
+later. It comes without any warranty.
+
+## Third-party parts
+
+The downloads include GPL-licensed builds of [ffmpeg](https://ffmpeg.org/legal.html).
