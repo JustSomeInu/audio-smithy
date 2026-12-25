@@ -94,13 +94,15 @@
         <svg><use href="#i-sections"/></svg>
       </button>
       <div class="menu-wrap">
-        <button id="btn-fx" class="btn icon" aria-haspopup="menu" aria-expanded="false" data-tip="Noise &amp; loudness" disabled>
+        <button id="btn-fx" class="btn icon" aria-haspopup="menu" aria-expanded="false" data-tip="Noise, loudness &amp; speech" disabled>
           <svg><use href="#i-fx"/></svg>
         </button>
         <div id="fx-menu" class="menu" role="menu" hidden>
           <div class="menu-label">Apply to whole file</div>
           <button id="fx-noise" class="menu-item" role="menuitem"><span>Reduce Noise…</span><span class="hint">N</span></button>
           <button id="fx-loudness" class="menu-item" role="menuitem"><span>Normalize Loudness…</span><span class="hint">U</span></button>
+          <div class="menu-sep"></div>
+          <button id="fx-speech" class="menu-item" role="menuitem"><span>Speech to Text…</span></button>
         </div>
       </div>
     </div>
@@ -335,6 +337,7 @@
     <button class="menu-item" role="menuitem" data-open="settings">Settings…</button>
   </div>
 
+  <dialog id="speech-dialog" class="dialog speech-dialog"></dialog>
   <dialog id="tags-dialog" class="dialog"></dialog>
   <dialog id="fx-dialog" class="dialog"></dialog>
   <dialog id="noise-dialog" class="dialog noise-dialog"></dialog>
@@ -367,6 +370,7 @@
   <script src="sections.js"></script>
   <script src="noise.js"></script>
   <script src="loudness.js"></script>
+  <script src="speech.js"></script>
   <script src="editor.js"></script>
   <script src="meters.js"></script>
   <script src="effects.js"></script>

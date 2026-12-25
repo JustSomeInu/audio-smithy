@@ -88,7 +88,7 @@ impl AppState {
         batch::finish();
     }
 
-    fn job_dir(&self, prefix: &str) -> Result<PathBuf, String> {
+    pub(crate) fn job_dir(&self, prefix: &str) -> Result<PathBuf, String> {
         let dir = self.session.join(format!("{prefix}-{}", uuid::Uuid::new_v4().simple()));
         std::fs::create_dir_all(&dir).map_err(|e| format!("could not create scratch folder: {e}"))?;
         Ok(dir)
@@ -122,7 +122,7 @@ struct ProgressEvent {
 }
 
 /// Throttled progress emitter: one event per whole percent.
-fn progress_emitter(app: &AppHandle, stage: &'static str) -> impl Fn(f64) + Send + Sync {
+pub(crate) fn progress_emitter(app: &AppHandle, stage: &'static str) -> impl Fn(f64) + Send + Sync {
     let app = app.clone();
     let last = AtomicI64::new(-1);
     move |p: f64| {
@@ -141,7 +141,7 @@ fn check_size(bytes: u64) -> Result<(), String> {
     }
 }
 
-fn raw_body(request: &Request<'_>) -> Result<Vec<u8>, String> {
+pub(crate) fn raw_body(request: &Request<'_>) -> Result<Vec<u8>, String> {
     match request.body() {
         InvokeBody::Raw(bytes) => check_size(bytes.len() as u64).map(|()| bytes.clone()),
         InvokeBody::Json(_) => Err("expected raw binary audio in the request body".into()),
@@ -168,7 +168,7 @@ fn percent_decode(s: &str) -> String {
 }
 
 /// Header value, percent-decoded (the frontend URI-encodes non-ASCII text).
-fn header(request: &Request<'_>, name: &str) -> Option<String> {
+pub(crate) fn header(request: &Request<'_>, name: &str) -> Option<String> {
     request
         .headers()
         .get(name)
@@ -176,7 +176,7 @@ fn header(request: &Request<'_>, name: &str) -> Option<String> {
         .map(percent_decode)
 }
 
-fn header_num<T: std::str::FromStr>(request: &Request<'_>, name: &str) -> Option<T> {
+pub(crate) fn header_num<T: std::str::FromStr>(request: &Request<'_>, name: &str) -> Option<T> {
     header(request, name).and_then(|v| v.trim().parse().ok())
 }
 
@@ -185,7 +185,7 @@ fn header_tags(request: &Request<'_>) -> Tags {
 }
 
 /// File stem made safe for use as a download name.
-fn safe_stem(name: &str, fallback: &str) -> String {
+pub(crate) fn safe_stem(name: &str, fallback: &str) -> String {
     let stem = Path::new(name).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let cleaned: String = stem
         .chars()

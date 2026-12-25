@@ -15,7 +15,9 @@ const INTERNAL: &[&str] = &[
     "unsupported sample rate or channel count", "duration must be between 0 and 3600 seconds", "invalid recovery audio",
     "recovery audio out of order", "invalid recovery project", "recovery audio is missing", "no recovery folder",
     "the app is closing", "damaged audio", "could not create scratch folder: {}", "Unknown recovery audio", "Unknown effect: {}",
-    "expected 32-bit float WAV audio", "normalize produced {} dB", "Effect must be one of {}", "Empty audio body", "{stem} ({n}).{ext}",
+    "expected 32-bit float WAV audio", "normalize produced {} dB", "Effect must be one of {}", "Empty audio body", "{stem} ({n}).{ext}", "{stem} ({n}).srt", "Unknown kind of text",
+    // What captions.rs leaves out of the text.
+    "thanks for watching!", "untertitel im auftrag des", "untertitel von stephanie geiges",
 ];
 
 const TEXT: &str = r#""((?:[^"\\]|\\(?s:.))*)""#;
@@ -94,6 +96,7 @@ fn messages() -> BTreeSet<String> {
     let mut found = BTreeSet::new();
     for start in [
         r"Err\(",
+        r"failed\(",
         r"ok_or\(",
         r"\|\w*\|\s*\{?\s*",
         r"else \{ ",

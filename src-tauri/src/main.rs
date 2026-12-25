@@ -9,6 +9,8 @@
 //!                                                 bridge self-test, then exit
 
 mod batch;
+#[allow(dead_code)] // shared with other apps, this one does not need all of it
+mod captions;
 mod commands;
 mod denoise;
 mod engine;
@@ -24,6 +26,7 @@ mod recovery;
 mod report;
 #[allow(dead_code)] // shared with other apps, this one does not need all of it
 mod suite;
+mod speech;
 mod update;
 mod wav;
 mod window;
@@ -139,6 +142,7 @@ fn main() {
         .plugin(tauri::plugin::Builder::<tauri::Wry>::new("language").js_init_script(suite::language_script(dirs::config_dir().map(|d| d.join(suite::DIR)))).build())
         .manage(state)
         .manage(open::Opened::default())
+        .manage(speech::Running::default())
         .manage(finish::Countdown::new(Duration::from_secs(1), suite::sleep_now))
         .invoke_handler(tauri::generate_handler![
             commands::newer_version,
@@ -181,6 +185,11 @@ fn main() {
             commands::scan_batch,
             commands::convert_batch_file,
             commands::cancel_batch,
+            speech::speech_info,
+            speech::speech_download,
+            speech::speech_to_text,
+            speech::stop_running,
+            speech::save_text,
             commands::work_ended,
             commands::cancel_sleep,
             commands::error_report,
@@ -230,6 +239,7 @@ fn main() {
         }
         if let RunEvent::Exit = event {
             app.state::<commands::AppState>().stop_batch();
+            app.state::<speech::Running>().stop();
             recovery.close(quit);
             app.state::<commands::AppState>().recorder.close(quit);
             // Temporary WAVs never outlive the window.

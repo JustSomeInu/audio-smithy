@@ -722,6 +722,16 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 1px solid #ff
 .nr-bar { display: flex; align-items: center; gap: 10px; }
 .nr-level { font: 11px var(--mono); color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mode-btn:disabled { opacity: 0.5; cursor: default; }
+.speech-dialog.wide { width: 640px; }
+.sp-text { max-height: max(120px, calc(100vh - 260px)); overflow-y: auto; border: 1px solid var(--border); border-radius: 4px; padding: 4px; }
+.sp-row { display: grid; grid-template-columns: 74px 1fr; gap: 8px; align-items: start; }
+.sp-row > span { padding: 5px 0 0 6px; color: var(--text-faint); font: 11px var(--mono); }
+.sp-row textarea {
+  resize: none; padding: 4px 8px; background: none; color: var(--text);
+  border: 1px solid transparent; border-radius: 4px; font: inherit; line-height: 1.45;
+}
+.sp-row textarea:hover { border-color: var(--border); }
+.sp-row textarea:focus { outline: none; border-color: var(--accent); }
 .nr-progress { height: 2px; background: var(--border); }
 .nr-progress[hidden] { display: none; }
 .nr-progress > div { width: 0; height: 100%; background: var(--accent); }

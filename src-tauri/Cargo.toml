@@ -23,6 +23,9 @@ tokio = { version = "1", features = ["process", "io-util", "fs", "rt-multi-threa
 dirs = "6"
 cpal = "0.18.2"
 ringbuf = "0.6.0"
+# Speech to text (src/captions.rs); see .cargo/config.toml for how whisper.cpp is built.
+whisper-rs = { version = "0.16", default-features = false }
+sha2 = "0.10"
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]

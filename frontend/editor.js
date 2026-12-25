@@ -940,6 +940,20 @@
     });
   }
 
+  function speechToText() {
+    if (!state.buffer || !el.busy.hidden) return;
+    stopPlayback(true);
+    const b = state.buffer;
+    const sel = state.selection || { start: 0, end: b.length };
+    const [start, end] = [Math.round(sel.start), Math.round(sel.end)];
+    window.Speech.open({
+      target: `${state.selection ? L("Selection") : L("Whole file")} · ${formatTime((end - start) / b.sampleRate)}`,
+      name: el.filename.value,
+      offset: start / b.sampleRate,
+      wav: () => AB.encodeWavBlob(state.selection ? AB.slice(b, start, end) : b),
+    });
+  }
+
   function selectAll() {
     if (!state.buffer) return;
     state.selection = { start: 0, end: len() };
@@ -1314,7 +1328,7 @@
     if (show) $("fx-noise").focus();
   }
   el.fx.addEventListener("click", () => toggleFxMenu(el.fxMenu.hidden));
-  for (const [id, run] of [["fx-noise", reduceNoise], ["fx-loudness", normalizeLoudness]]) {
+  for (const [id, run] of [["fx-noise", reduceNoise], ["fx-loudness", normalizeLoudness], ["fx-speech", speechToText]]) {
     $(id).addEventListener("click", () => {
       toggleFxMenu(false);
       run();
@@ -1322,7 +1336,9 @@
   }
   el.fxMenu.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      $(document.activeElement.id === "fx-noise" ? "fx-loudness" : "fx-noise").focus();
+      const items = [...el.fxMenu.querySelectorAll(".menu-item")];
+      const i = items.indexOf(document.activeElement) + (e.key === "ArrowDown" ? 1 : -1);
+      items.at(i % items.length).focus();
     } else if (e.key === "Escape") {
       toggleFxMenu(false);
       el.fx.focus();

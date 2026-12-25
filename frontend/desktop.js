@@ -273,7 +273,7 @@
     await takeOpened();
   }
 
-  global.Desktop = { ask, mayReplace, chooseFiles, report, reportIn, names, ended, openSettings };
+  global.Desktop = { ask, toClipboard, mayReplace, chooseFiles, report, reportIn, names, ended, openSettings };
   if (AE.available) addEventListener("load", () => {
     start().catch((e) => console.error("start:", e));
     lookForUpdate().catch(() => {}); // only a hint

@@ -62,9 +62,16 @@ effects.
 
 ## Privacy
 
-Audio never leaves the computer. Once per start the app asks GitHub whether there is a newer version. This can be turned off, and nothing is installed by itself.
+Audio never leaves the computer, also with Speech to Text: only its speech model is downloaded once from huggingface.co, after asking. Once per start the app asks GitHub whether there is a newer version. This can be turned off, and nothing is installed by itself.
 
 ## Good to know
+
+### Speech to Text
+
+In the effects menu (the wave), for the whole file or the selected part. The language is recognised or
+chosen, German and English in Simple, about 100 in Advanced, where larger and slower speech models can be
+chosen too. The text can be corrected, copied and saved as text or as subtitles with times. The smallest model
+is 190 MB and is shared with the other Smithy apps that make captions. Needs a processor with AVX2 (most from 2013 on).
 
 ### Settings
 
@@ -86,6 +93,8 @@ cd src-tauri && cargo tauri dev
 cargo test
 ```
 
+This also needs CMake, a C++ compiler and libclang (for whisper.cpp).
+
 ### Releases
 
 Set the version in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, commit, and push the tag `v<version>`.
@@ -101,3 +110,4 @@ later. It comes without any warranty.
 ## Third-party parts
 
 The downloads include GPL-licensed builds of [ffmpeg](https://ffmpeg.org/legal.html).
+Speech to Text uses [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and the Whisper models by OpenAI (both MIT).

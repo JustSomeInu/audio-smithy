@@ -118,6 +118,19 @@
     normalizeLoudness: (id, targetLufs, ceilingDb) => invoke("normalize_loudness", { id, targetLufs, ceilingDb }),
     discardAudio: (id) => invoke("discard_audio", { id }),
 
+    // Used by speech.js only.
+    speech: {
+      /** Resolves to { problem, models: [{ id, name, size, installed }], default_model, languages: [[code, name]] }. */
+      info: () => invoke("speech_info"),
+      download: (model) => invoke("speech_download", { model }),
+      /** Resolves to { language, cues: [{ start, end, text }] }, in seconds. */
+      toText: async (wav, { model, language }) => invoke("speech_to_text", await toBytes(wav), { headers: { "x-model": model, "x-language": language } }),
+    },
+    /** Stop the download or other long work of this kind that is running. */
+    stopRunning: () => invoke("stop_running"),
+    /** Ask where to save a text. Resolves to the file's name, or null if cancelled. */
+    saveText: (name, extension, text) => invoke("save_text", { name, extension, text }),
+
     /** Silence as float WAV (ArrayBuffer). */
     generateSilence: (duration, sampleRate, channels) => invoke("generate_silence", { duration, sampleRate, channels }),
 

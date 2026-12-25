@@ -1546,6 +1546,21 @@
       item.addEventListener("click", () => runEffect(fx.id));
       el.fxMenu.appendChild(item);
     }
+    const tools = document.createElement("div");
+    tools.innerHTML = `
+      <div class="menu-sep"></div>
+      <button class="menu-item" role="menuitem" data-tool="speech"><span>Speech to Text…</span><span class="hint"></span></button>`;
+    window.I18n.translate(tools);
+    const run = { speech: speechToText };
+    for (const item of tools.querySelectorAll(".menu-item")) {
+      item.disabled = projectEnd() <= 0;
+      item.lastChild.textContent = S.selection ? L("selection") : L("whole mix");
+      item.addEventListener("click", () => {
+        closeMenu();
+        run[item.dataset.tool]();
+      });
+    }
+    el.fxMenu.append(...tools.children);
   }
 
   function openMenu() {
@@ -1584,6 +1599,23 @@
     const nodes = buildTrackNodes(off, off.destination);
     scheduleRange(off, nodes, from, to, 0, { skipSilent: true });
     return off.startRendering();
+  }
+
+  /** What the tools below work on: the mix of the selected time, else of everything. */
+  function mixRange() {
+    const [from, to] = S.selection ? [S.selection.start, S.selection.end] : [0, projectEnd()];
+    return { from, to, target: `${S.selection ? L("Selection") : L("Whole project")} · ${formatTime(to - from)}` };
+  }
+
+  function speechToText() {
+    stopPlayback(true);
+    const { from, to, target } = mixRange();
+    window.Speech.open({
+      target,
+      name: el.filename.value,
+      offset: from,
+      wav: async () => AB.encodeWavBlob(await renderMix(from, to, 48000)),
+    });
   }
 
   function openExportDialog() {

@@ -1,0 +1,10 @@
+[env]
+# whisper.cpp must run on other computers than the one that builds it: no
+# -march=native. On x86-64 it then uses AVX2, which captions.rs checks for.
+GGML_NATIVE = "OFF"
+# Apple Silicon (ignored elsewhere).
+GGML_CPU_ARM_ARCH = "armv8.2-a+dotprod+fp16"
+
+# The C++ runtime goes into the program; Windows does not come with it.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
