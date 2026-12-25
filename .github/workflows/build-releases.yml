@@ -77,6 +77,7 @@ jobs:
     if: ${{ !cancelled() && (needs.draft.result == 'success' || needs.draft.result == 'skipped') }}
     strategy:
       fail-fast: false
+      # An old Ubuntu on purpose: the AppImage starts only on systems at least as new.
       # No macOS build if someone already attached the .dmg to the release (see the draft job).
       matrix:
         include: >-
@@ -84,7 +85,7 @@ jobs:
           needs.draft.outputs.dmg != 'attached' &&
           '{"name": "macOS (Apple Silicon)", "os": "macos-latest", "triple": "aarch64-apple-darwin", "bundles": "dmg", "exe": "minimalist-audio-editor"},' || '',
           '{"name": "Windows (x64)", "os": "windows-latest", "triple": "x86_64-pc-windows-msvc", "bundles": "nsis", "exe": "minimalist-audio-editor.exe"}',
-          '{"name": "Linux (x64)", "os": "ubuntu-latest", "triple": "x86_64-unknown-linux-gnu", "bundles": "appimage", "exe": "minimalist-audio-editor"}')) }}
+          '{"name": "Linux (x64)", "os": "ubuntu-22.04", "triple": "x86_64-unknown-linux-gnu", "bundles": "appimage", "exe": "minimalist-audio-editor"}')) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
