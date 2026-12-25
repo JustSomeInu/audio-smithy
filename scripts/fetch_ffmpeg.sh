@@ -35,14 +35,14 @@ case "$TRIPLE" in
     done
     ;;
   x86_64-unknown-linux-gnu)
-    fetch "https://github.com/yt-dlp/FFmpeg-Builds/releases/latest/download/ffmpeg-master-latest-linux64-gpl.tar.xz" "$WORK/ff.tar.xz"
+    fetch "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz" "$WORK/ff.tar.xz"
     tar -xJf "$WORK/ff.tar.xz" -C "$WORK"
     for tool in ffmpeg ffprobe; do
       install -m 755 "$(find "$WORK" -type f -path "*/bin/$tool" | head -n1)" "$OUT/$tool-$TRIPLE"
     done
     ;;
   x86_64-pc-windows-msvc)
-    fetch "https://github.com/yt-dlp/FFmpeg-Builds/releases/latest/download/ffmpeg-master-latest-win64-gpl.zip" "$WORK/ff.zip"
+    fetch "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" "$WORK/ff.zip"
     extract_zip "$WORK/ff.zip" "$WORK"
     for tool in ffmpeg ffprobe; do
       cp "$(find "$WORK" -type f -path "*/bin/$tool.exe" | head -n1)" "$OUT/$tool-$TRIPLE.exe"
