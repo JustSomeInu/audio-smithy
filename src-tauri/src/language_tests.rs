@@ -98,7 +98,7 @@ fn messages() -> BTreeSet<String> {
         r"Err\(",
         r"failed\(",
         r"ok_or\(",
-        r"\|\w*\|\s*\{?\s*",
+        r"\|[^|\n]*\|\s*\{?\s*",
         r"else \{ ",
         r"=> ",
         r"get_or_insert\(",

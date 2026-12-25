@@ -1549,9 +1549,10 @@
     const tools = document.createElement("div");
     tools.innerHTML = `
       <div class="menu-sep"></div>
-      <button class="menu-item" role="menuitem" data-tool="speech"><span>Speech to Text…</span><span class="hint"></span></button>`;
+      <button class="menu-item" role="menuitem" data-tool="speech"><span>Speech to Text…</span><span class="hint"></span></button>
+      <button class="menu-item" role="menuitem" data-tool="separate"><span>Separate Voice and Music…</span><span class="hint"></span></button>`;
     window.I18n.translate(tools);
-    const run = { speech: speechToText };
+    const run = { speech: speechToText, separate: separateVoice };
     for (const item of tools.querySelectorAll(".menu-item")) {
       item.disabled = projectEnd() <= 0;
       item.lastChild.textContent = S.selection ? L("selection") : L("whole mix");
@@ -1615,6 +1616,33 @@
       name: el.filename.value,
       offset: from,
       wav: async () => AB.encodeWavBlob(await renderMix(from, to, 48000)),
+    });
+  }
+
+  /** Both parts as new tracks. They are the mix once more, so alone they sound like it. */
+  function separateVoice() {
+    stopPlayback(true);
+    const { from, to, target } = mixRange();
+    const whole = !S.selection;
+    window.Separate.open({
+      target,
+      wav: async () => AB.encodeWavBlob(await renderMix(from, to, 48000)),
+      onDone: async ({ voice, music }) => {
+        const ctx = ensureContext();
+        const parts = [[L("Voice"), await AB.decode(voice, ctx)], [L("Music"), await AB.decode(music, ctx)]];
+        const solo = whole && !S.tracks.some((t) => t.solo);
+        pushHistory();
+        for (const [name, buffer] of parts) {
+          const track = makeTrack(name);
+          track.solo = solo;
+          track.clips.push(makeClip(buffer, from, name));
+          S.tracks.push(track);
+          S.activeId = track.id;
+        }
+        syncRows();
+        refreshView();
+        flash(solo ? L("Voice and Music added, both on Solo.") : L("Voice and Music added. Mute the other tracks to hear them alone."), "ok");
+      },
     });
   }
 

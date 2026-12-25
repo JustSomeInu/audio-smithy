@@ -126,6 +126,14 @@
       /** Resolves to { language, cues: [{ start, end, text }] }, in seconds. */
       toText: async (wav, { model, language }) => invoke("speech_to_text", await toBytes(wav), { headers: { "x-model": model, "x-language": language } }),
     },
+    // Used by separate.js only.
+    separate: {
+      /** Resolves to { installed, size }. */
+      info: () => invoke("separate_info"),
+      download: () => invoke("separate_download"),
+      /** Resolves to { voice, music }, ids for getAudio and discardAudio. */
+      run: async (wav) => invoke("separate_voice", await toBytes(wav)),
+    },
     /** Stop the download or other long work of this kind that is running. */
     stopRunning: () => invoke("stop_running"),
     /** Ask where to save a text. Resolves to the file's name, or null if cancelled. */

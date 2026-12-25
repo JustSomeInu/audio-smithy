@@ -24,9 +24,10 @@ mod prefs;
 mod record;
 mod recovery;
 mod report;
+mod separate;
+mod speech;
 #[allow(dead_code)] // shared with other apps, this one does not need all of it
 mod suite;
-mod speech;
 mod update;
 mod wav;
 mod window;
@@ -190,6 +191,9 @@ fn main() {
             speech::speech_to_text,
             speech::stop_running,
             speech::save_text,
+            separate::separate_info,
+            separate::separate_download,
+            separate::separate_voice,
             commands::work_ended,
             commands::cancel_sleep,
             commands::error_report,

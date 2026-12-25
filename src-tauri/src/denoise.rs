@@ -39,16 +39,16 @@ fn window_size(rate: u32) -> usize {
 // FFT
 // ---------------------------------------------------------------------------
 
-type Complex = (f32, f32);
+pub(crate) type Complex = (f32, f32);
 
 /// In-place radix-2 FFT for one power-of-two size.
-struct Fft {
+pub(crate) struct Fft {
     twiddles: Vec<Complex>,
     order: Vec<usize>,
 }
 
 impl Fft {
-    fn new(n: usize) -> Fft {
+    pub(crate) fn new(n: usize) -> Fft {
         let bits = n.trailing_zeros();
         let twiddles = (0..n / 2)
             .map(|k| {
@@ -59,7 +59,7 @@ impl Fft {
         Fft { twiddles, order: (0..n).map(|i| i.reverse_bits() >> (usize::BITS - bits)).collect() }
     }
 
-    fn forward(&self, x: &mut [Complex]) {
+    pub(crate) fn forward(&self, x: &mut [Complex]) {
         let n = x.len();
         for (i, &j) in self.order.iter().enumerate() {
             if i < j {
@@ -83,14 +83,14 @@ impl Fft {
     }
 
     /// Inverse without the 1/n factor.
-    fn inverse(&self, x: &mut [Complex]) {
+    pub(crate) fn inverse(&self, x: &mut [Complex]) {
         x.iter_mut().for_each(|v| *v = (v.1, v.0));
         self.forward(x);
         x.iter_mut().for_each(|v| *v = (v.1, v.0));
     }
 }
 
-fn hann(n: usize) -> Vec<f32> {
+pub(crate) fn hann(n: usize) -> Vec<f32> {
     (0..n).map(|i| 0.5 - 0.5 * (2.0 * PI * i as f32 / n as f32).cos()).collect()
 }
 

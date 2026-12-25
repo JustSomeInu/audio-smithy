@@ -26,6 +26,11 @@ ringbuf = "0.6.0"
 # Speech to text (src/captions.rs); see .cargo/config.toml for how whisper.cpp is built.
 whisper-rs = { version = "0.16", default-features = false }
 sha2 = "0.10"
+# Voice and music (src/separate.rs)
+rten = "0.28"
+rten-tensor = "0.28"
+bzip2 = "0.6"
+tar = { version = "0.4", default-features = false }
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
@@ -38,3 +43,17 @@ codegen-units = 1
 lto = true
 strip = true
 panic = "abort"
+
+# Unoptimised, the separation is far too slow to try out.
+[profile.dev.package.rten]
+opt-level = 3
+[profile.dev.package.rten-base]
+opt-level = 3
+[profile.dev.package.rten-gemm]
+opt-level = 3
+[profile.dev.package.rten-simd]
+opt-level = 3
+[profile.dev.package.rten-tensor]
+opt-level = 3
+[profile.dev.package.rten-vecmath]
+opt-level = 3

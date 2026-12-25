@@ -940,17 +940,34 @@
     });
   }
 
-  function speechToText() {
-    if (!state.buffer || !el.busy.hidden) return;
-    stopPlayback(true);
+  /** What the tools below work on: the selection, else the whole file. */
+  function toolRange() {
     const b = state.buffer;
     const sel = state.selection || { start: 0, end: b.length };
     const [start, end] = [Math.round(sel.start), Math.round(sel.end)];
-    window.Speech.open({
-      target: `${state.selection ? L("Selection") : L("Whole file")} · ${formatTime((end - start) / b.sampleRate)}`,
-      name: el.filename.value,
+    return {
       offset: start / b.sampleRate,
+      target: `${state.selection ? L("Selection") : L("Whole file")} · ${formatTime((end - start) / b.sampleRate)}`,
       wav: () => AB.encodeWavBlob(state.selection ? AB.slice(b, start, end) : b),
+    };
+  }
+
+  function speechToText() {
+    if (!state.buffer || !el.busy.hidden) return;
+    stopPlayback(true);
+    window.Speech.open({ ...toolRange(), name: el.filename.value });
+  }
+
+  function separateVoice() {
+    if (!state.buffer || !el.busy.hidden) return;
+    stopPlayback(true);
+    const { target, wav } = toolRange();
+    const [format, tags, name] = [el.exportFmt.value, state.tags, (el.filename.value || "edit").trim() || "edit"];
+    window.Separate.open({
+      target,
+      wav,
+      // As with the export button.
+      save: async (part, title) => (await AE.exportAudio(part, { format, tags, filename: `${name} - ${title}` })).file_name || null,
     });
   }
 
@@ -1328,7 +1345,7 @@
     if (show) $("fx-noise").focus();
   }
   el.fx.addEventListener("click", () => toggleFxMenu(el.fxMenu.hidden));
-  for (const [id, run] of [["fx-noise", reduceNoise], ["fx-loudness", normalizeLoudness], ["fx-speech", speechToText]]) {
+  for (const [id, run] of [["fx-noise", reduceNoise], ["fx-loudness", normalizeLoudness], ["fx-speech", speechToText], ["fx-separate", separateVoice]]) {
     $(id).addEventListener("click", () => {
       toggleFxMenu(false);
       run();

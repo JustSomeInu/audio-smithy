@@ -62,7 +62,7 @@ effects.
 
 ## Privacy
 
-Audio never leaves the computer, also with Speech to Text: only its speech model is downloaded once from huggingface.co, after asking. Once per start the app asks GitHub whether there is a newer version. This can be turned off, and nothing is installed by itself.
+Audio never leaves the computer, also with Speech to Text and Separate Voice and Music: only their models are downloaded once from huggingface.co and github.com, after asking. Once per start the app asks GitHub whether there is a newer version. This can be turned off, and nothing is installed by itself.
 
 ## Good to know
 
@@ -102,6 +102,13 @@ Set the version in `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, commi
 adds `SHA256SUMS.txt` and publishes the release once every build has succeeded. Started by hand,
 the workflow only builds and keeps the files for a few days, without a release.
 
+### Separate Voice and Music
+
+In the effects menu too. Simple saves the voice and the music as two files in the chosen format, Advanced adds
+them as two tracks. Together they are the original again. It is meant for songs and speech with music under
+it; other sounds end up in either part, and some of one part always remains in the other. The model is 35 MB.
+On older computers it is slow.
+
 ## License
 
 Copyright © 2026 JustSomeInu. Free software under the [GNU General Public License](LICENSE), version 3 or
@@ -111,3 +118,5 @@ later. It comes without any warranty.
 
 The downloads include GPL-licensed builds of [ffmpeg](https://ffmpeg.org/legal.html).
 Speech to Text uses [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and the Whisper models by OpenAI (both MIT).
+Separate Voice and Music uses [Spleeter](https://github.com/deezer/spleeter) by Deezer (MIT) in the form made by
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), run by [RTen](https://github.com/robertknight/rten) (MIT or Apache 2.0).
