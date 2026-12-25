@@ -19,6 +19,8 @@ jobs:
     name: Draft release
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    outputs:
+      dmg: ${{ steps.draft.outputs.dmg }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -38,16 +40,11 @@ jobs:
 
       # The builds attach their files to this draft, so no workflow artifacts are
       # stored. It stays a draft until the publish job has all of them.
+      # A release made by hand may already have the .dmg, built on a Mac at home.
       - name: Create the draft release
+        id: draft
         run: |
           set -euo pipefail
-          state="$(gh release view "$TAG" --json isDraft,assets --jq '"\(.isDraft) \(.assets | length)"' 2>/dev/null || echo none)"
-          case "$state" in
-            none) ;;
-            "true "*) echo "Using the draft that is already there."; exit 0 ;;
-            "false 0") gh release edit "$TAG" --draft=true; exit 0 ;; # made by hand, still without files
-            *) echo "::error::$TAG is already published. Raise the version and use a new tag."; exit 1 ;;
-          esac
           sed "s/VERSION/${TAG#v}/g" > notes.md <<'EOF'
           Audio editor with ffmpeg included.
 
@@ -59,7 +56,19 @@ jobs:
 
           The app is not signed with a paid certificate, so macOS and Windows warn at the [first start](https://github.com/JustSomeInu/audio-smithy#first-start). `SHA256SUMS.txt` has the checksums of the three files.
           EOF
-          gh release create "$TAG" --verify-tag --draft --title "Audio Smithy $TAG" --notes-file notes.md --generate-notes
+          dmg="Audio-Smithy_${TAG#v}_aarch64.dmg"
+          state="$(gh release view "$TAG" --json isDraft,assets --jq '"\(.isDraft) \([.assets[].name] | join(" "))"' 2>/dev/null || echo none)"
+          case "$state" in
+            none)
+              gh release create "$TAG" --verify-tag --draft --title "Audio Smithy $TAG" --notes-file notes.md --generate-notes ;;
+            "true "*) echo "Using the draft that is already there." ;;
+            "false " | "false $dmg")
+              gh release edit "$TAG" --draft=true --title "Audio Smithy $TAG" --notes-file notes.md ;;
+            *) echo "::error::$TAG is already published. Raise the version and use a new tag."; exit 1 ;;
+          esac
+          # Only one that a person attached: the builds replace their own.
+          by="$(gh api "repos/$GH_REPO/releases" --jq ".[] | select(.tag_name == \"$TAG\") | .assets[] | select(.name == \"$dmg\") | .uploader.type")"
+          if [ "$by" = "User" ]; then echo "dmg=attached" >> "$GITHUB_OUTPUT"; fi
 
   build:
     name: ${{ matrix.name }}
@@ -68,23 +77,14 @@ jobs:
     if: ${{ !cancelled() && (needs.draft.result == 'success' || needs.draft.result == 'skipped') }}
     strategy:
       fail-fast: false
+      # No macOS build if someone already attached the .dmg to the release (see the draft job).
       matrix:
-        include:
-          - name: macOS (Apple Silicon)
-            os: macos-latest
-            triple: aarch64-apple-darwin
-            bundles: dmg
-            exe: minimalist-audio-editor
-          - name: Windows (x64)
-            os: windows-latest
-            triple: x86_64-pc-windows-msvc
-            bundles: nsis
-            exe: minimalist-audio-editor.exe
-          - name: Linux (x64)
-            os: ubuntu-latest
-            triple: x86_64-unknown-linux-gnu
-            bundles: appimage
-            exe: minimalist-audio-editor
+        include: >-
+          ${{ fromJSON(format('[{0}{1},{2}]',
+          needs.draft.outputs.dmg != 'attached' &&
+          '{"name": "macOS (Apple Silicon)", "os": "macos-latest", "triple": "aarch64-apple-darwin", "bundles": "dmg", "exe": "minimalist-audio-editor"},' || '',
+          '{"name": "Windows (x64)", "os": "windows-latest", "triple": "x86_64-pc-windows-msvc", "bundles": "nsis", "exe": "minimalist-audio-editor.exe"}',
+          '{"name": "Linux (x64)", "os": "ubuntu-latest", "triple": "x86_64-unknown-linux-gnu", "bundles": "appimage", "exe": "minimalist-audio-editor"}')) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
