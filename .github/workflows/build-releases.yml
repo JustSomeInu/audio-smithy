@@ -56,6 +56,8 @@ jobs:
 
           The app is not signed with a paid certificate, so macOS and Windows warn at the [first start](https://github.com/JustSomeInu/audio-smithy#first-start). `SHA256SUMS.txt` has the checksums of the three files.
           EOF
+          # What is new in this version comes first.
+          cat NEWS.md notes.md > all.md && mv all.md notes.md
           dmg="Audio-Smithy_${TAG#v}_aarch64.dmg"
           state="$(gh release view "$TAG" --json isDraft,assets --jq '"\(.isDraft) \([.assets[].name] | join(" "))"' 2>/dev/null || echo none)"
           case "$state" in
