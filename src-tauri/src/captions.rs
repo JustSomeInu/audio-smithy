@@ -6,7 +6,7 @@
 //! timed text goes out. handbrake-gui uses the same file, unchanged.
 
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Write};
+use std::io::{self, Read, Seek, Write};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -136,17 +136,30 @@ pub fn download(dir: &Path, model: &Model, cancel: &Cancel, progress: impl FnMut
     download_from(SOURCE, dir, model, cancel, progress)
 }
 
+/// Gives the lock back at once. Just closing the file is not enough while another thread is
+/// starting a program, because that briefly holds a copy of the open file.
+struct Locked(File);
+
+impl Drop for Locked {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
 fn download_from(source: &str, dir: &Path, model: &Model, cancel: &Cancel, mut progress: impl FnMut(u64)) -> Result<PathBuf, Error> {
     if let Some(path) = installed(dir, model) {
         return Ok(path);
     }
     fs::create_dir_all(dir)?;
     let part = dir.join(format!("{}.part", model.file));
-    let mut out = OpenOptions::new().create(true).read(true).append(true).open(&part)?;
+    // Windows can only empty a file that is not opened for appending.
+    let out = OpenOptions::new().create(true).read(true).write(true).truncate(false).open(&part)?;
     // The other app may be downloading the same file.
     if out.try_lock().is_err() {
         return Err(failed("Another app is already downloading this speech model."));
     }
+    let lock = Locked(out);
+    let mut out = &lock.0;
     if installed(dir, model).is_some() {
         let _ = fs::remove_file(&part);
         return Ok(dir.join(model.file));
@@ -159,10 +172,10 @@ fn download_from(source: &str, dir: &Path, model: &Model, cancel: &Cancel, mut p
     let mut hash = Sha256::new();
     let mut buffer = vec![0u8; 1 << 18];
     if have > 0 {
-        let mut old = File::open(&part)?;
+        // Windows lets only the locked file itself be read. Reading ends where writing goes on.
         loop {
             stopped(cancel)?;
-            match old.read(&mut buffer)? {
+            match out.read(&mut buffer)? {
                 0 => break,
                 n => hash.update(&buffer[..n]),
             }
@@ -184,6 +197,7 @@ fn download_from(source: &str, dir: &Path, model: &Model, cancel: &Cancel, mut p
             && response.headers().get("content-range").and_then(|v| v.to_str().ok()).is_some_and(|v| v.starts_with(&format!("bytes {have}-")));
         if have > 0 && !resumed {
             out.set_len(0)?;
+            out.rewind()?;
             have = 0;
             hash = Sha256::new();
         }
@@ -209,7 +223,7 @@ fn download_from(source: &str, dir: &Path, model: &Model, cancel: &Cancel, mut p
         }
     }
     let sum: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
-    drop(out);
+    drop(lock);
     if have != model.size || sum != model.sha256 {
         let _ = fs::remove_file(&part);
         return Err(failed("The downloaded speech model is damaged and was removed. Try again."));
