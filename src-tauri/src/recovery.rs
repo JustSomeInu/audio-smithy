@@ -455,6 +455,21 @@ mod tests {
         serde_json::json!({ "summary": { "name": "Träck" }, "files": files }).to_string()
     }
 
+    /// Release, and wait until the lock is free: a program that another test starts at the same
+    /// moment shares the open file for an instant.
+    fn let_go(r: &Recovery) {
+        let dir = r.slot().session.as_ref().map(|s| s.dir.clone());
+        r.release();
+        let Some(dir) = dir else { return };
+        for _ in 0..500 {
+            if matches!(lock(&dir), Ok(Some(_))) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("still locked");
+    }
+
     const LONG: AudioSpec = AudioSpec { channels: 2, frames: BLOCK * 2 + 5 };
     const SHORT: AudioSpec = AudioSpec { channels: 1, frames: 1 };
 
@@ -479,7 +494,7 @@ mod tests {
         assert!(next.open(&id).unwrap_err().contains("another window"));
         assert!(next.discard(&id).is_err());
 
-        crashed.release(); // what the system does when a process dies
+        let_go(&crashed); // what the system does when a process dies
         let found = next.list().sessions;
         assert_eq!((found.len(), found[0].missing, found[0].damaged), (1, 0, false));
         assert_eq!(found[0].summary["name"], "Träck");
@@ -537,7 +552,7 @@ mod tests {
         app.save(&project(&[(A, LONG), (B, SHORT)])).unwrap();
         let dir = app.slot().session.as_ref().unwrap().dir.clone();
         let id = app.slot().session.as_ref().unwrap().id.clone();
-        app.release();
+        let_go(&app);
 
         // One flipped byte spoils one block, not the others.
         let path = audio_path(&dir, A);
@@ -550,7 +565,7 @@ mod tests {
         assert!(app.read_audio(A, 0).is_ok() && app.read_audio(A, 1).is_err() && app.read_audio(A, 2).is_ok());
         assert!(app.read_audio(B, 0).is_err());
         app.save(&project(&[(A, LONG), (B, SHORT)])).unwrap(); // editing goes on
-        app.release();
+        let_go(&app);
 
         // A project that is cut short, altered or empty can't be opened, and is not deleted either.
         let path = dir.join(PROJECT);
@@ -583,22 +598,35 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    /// Windows opens a folder only when asked for it explicitly.
+    #[cfg(windows)]
+    fn folder(dir: &Path) -> File {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        OpenOptions::new().access_mode(FILE_WRITE_ATTRIBUTES).custom_flags(FILE_FLAG_BACKUP_SEMANTICS).open(dir).unwrap()
+    }
+    #[cfg(not(windows))]
+    fn folder(dir: &Path) -> File {
+        File::open(dir).unwrap()
+    }
+
     #[test]
     fn folders_without_work_are_swept() {
         let root = root();
         let app = Recovery::new(root.clone());
         write(&app, B, SHORT).unwrap();
-        app.release();
+        let_go(&app);
         let dirs = || fs::read_dir(&root).unwrap().count();
         assert!(app.list().sessions.is_empty());
         assert_eq!(dirs(), 1); // may belong to an app that is starting
         let old = SystemTime::now() - EMPTY_AGE * 2;
         let dir = fs::read_dir(&root).unwrap().next().unwrap().unwrap().path();
-        File::open(&dir).unwrap().set_modified(old).unwrap();
+        folder(&dir).set_modified(old).unwrap();
         app.list();
         assert_eq!(dirs(), 0);
         app.save(r#"{"empty":true,"files":{}}"#).unwrap();
-        app.release();
+        let_go(&app);
         assert!(app.list().sessions.is_empty());
         assert_eq!(dirs(), 0);
         fs::remove_dir_all(root).unwrap();
