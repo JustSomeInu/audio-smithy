@@ -77,9 +77,9 @@
 
   const page = textsOf(document.body);
 
-  /** `wanted`: "auto" follows the system, else "en" or "de". */
+  /** `wanted`: "auto" follows Smithy Hub, then the system, else "en" or "de". */
   function setLanguage(wanted) {
-    system = /^de\b/i.test(navigator.languages?.[0] || navigator.language || "") ? "de" : "en";
+    system = /^de\b/i.test(global.SMITHY_LANGUAGE || navigator.languages?.[0] || navigator.language || "") ? "de" : "en";
     language = wanted === "de" || wanted === "en" ? wanted : system;
     document.documentElement.lang = language;
     for (const [set, key] of page) set(L(key));

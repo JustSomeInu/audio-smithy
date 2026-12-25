@@ -167,6 +167,19 @@
     ["finish_sleep", N("Put the computer to sleep")],
   ];
 
+  // The status bars of both modes show the language.
+  const languages = document.querySelectorAll("select.language");
+  const showLanguage = (value) => { for (const s of languages) s.value = value; };
+  AE.getPreferences().then((prefs) => showLanguage(prefs.language)).catch(() => {});
+  for (const select of languages) {
+    select.addEventListener("change", async () => {
+      showLanguage(select.value);
+      setLanguage(select.value);
+      await AE.setPreferences({ language: select.value }).catch((e) => mode().fail(e));
+      lookForUpdate().catch(() => {});
+    });
+  }
+
   let newest; // the answer of GitHub, asked for once
 
   /** Show a button when there is a newer version. */
@@ -188,12 +201,6 @@
       <form method="dialog">
         <div class="dlg-head"><h2 class="dlg-title">Settings</h2></div>
         <div class="dlg-body">
-          <div class="field"><label for="set-language">Language</label>
-            <select id="set-language">
-              <option value="auto">Automatic</option>
-              <option value="en">English</option>
-              <option value="de">Deutsch</option>
-            </select></div>
           <label class="bt-check" title="Asks GitHub once at each start. Nothing is installed."><input type="checkbox" id="set-update"><span>Tell me about new versions</span></label>
           <div class="dlg-section advanced-only">When finished</div>
           <div class="set-checks advanced-only"></div>
@@ -203,15 +210,6 @@
         <div class="dlg-foot"><button type="submit" class="btn primary">Close</button></div>
       </form>`;
     window.I18n.translate(dlg);
-    const language = $("set-language");
-    language.value = prefs.language;
-    language.addEventListener("change", async () => {
-      await AE.setPreferences({ language: language.value }).catch((e) => mode().fail(e));
-      setLanguage(language.value);
-      lookForUpdate().catch(() => {});
-      dlg.close();
-      openSettings(); // in the new language
-    });
     const update = $("set-update");
     update.checked = prefs.update_notice;
     update.addEventListener("change", async () => {

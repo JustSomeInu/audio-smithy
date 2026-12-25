@@ -52,3 +52,4 @@ Releases (`.github/workflows/build-releases.yml`): pushing a tag `v<version>` th
 - `update.rs` is the same file in all seven apps: it asks GitHub once per start for the newest release (setting `update_notice`) and only shows a button that opens the download page. Errors stay silent; nothing is downloaded.
 - The accent color is the one of the icon (`assets/icon.svg`). Every app has its own color; the icon style is shared.
 - The app was called `audio-editor` before 1.0. That name stays inside: package and program name, identifier, settings folder, stored keys and the id in `forge-suite`. Changing any of them loses people's settings or breaks "Send to" and Smithy Hub.
+- `NEWS.md` says what is new in the next version, in English under "New" and in German under "Neu", one short line each, for people who are not technical. It becomes the start of the release notes, and Smithy Hub shows it before an update, up to the "end of news" line. Empty both lists after a release.

@@ -67,9 +67,9 @@ Audio never leaves the computer. Once per start the app asks GitHub whether ther
 
 ### Settings
 
-The language (English or German) follows the system and can be set under "⋯" → Settings.
+The language (English or German) follows the system. The choice is at the bottom right.
 
-In Advanced, the same place has: play a sound, open the folder or put the computer to sleep when a batch
+In Advanced, "⋯" → Settings has: play a sound, open the folder or put the computer to sleep when a batch
 conversion or a mixdown is finished. All of it is off at first.
 
 If something goes wrong, **Copy error report** puts a short text on the clipboard: version, system and

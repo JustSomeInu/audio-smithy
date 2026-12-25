@@ -136,6 +136,7 @@ fn main() {
     }
     let app = builder
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri::plugin::Builder::<tauri::Wry>::new("language").js_init_script(suite::language_script(dirs::config_dir().map(|d| d.join(suite::DIR)))).build())
         .manage(state)
         .manage(open::Opened::default())
         .manage(finish::Countdown::new(Duration::from_secs(1), suite::sleep_now))

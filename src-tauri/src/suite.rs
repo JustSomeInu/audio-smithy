@@ -14,6 +14,9 @@ use serde::{Deserialize, Serialize};
 /// Folder inside the user's config directory that holds the notes.
 pub const DIR: &str = "forge-suite";
 
+/// The file in it that holds the language for all apps, chosen in Smithy Hub.
+const LANGUAGE: &str = "language";
+
 /// The app that installs and updates the others.
 pub const HUB: &str = "smithy-hub";
 
@@ -66,6 +69,33 @@ pub fn installed(dir: &Path) -> Vec<Entry> {
         .collect();
     found.sort_by(|a, b| a.name.cmp(&b.name));
     found
+}
+
+/// The language chosen for all apps, "en" or "de". `None` follows the system.
+/// A language chosen in an app itself goes before it.
+pub fn language(dir: &Path) -> Option<&'static str> {
+    let text = std::fs::read_to_string(dir.join(LANGUAGE)).ok()?;
+    ["en", "de"].into_iter().find(|l| *l == text.trim())
+}
+
+pub fn set_language(dir: &Path, language: Option<&str>) -> io::Result<()> {
+    let file = dir.join(LANGUAGE);
+    let Some(language) = language else {
+        return match std::fs::remove_file(file) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        };
+    };
+    std::fs::create_dir_all(dir)?;
+    let tmp = dir.join(format!("{LANGUAGE}.{}.tmp", std::process::id()));
+    std::fs::write(&tmp, language)?;
+    std::fs::rename(&tmp, file)
+}
+
+/// Tells a page that language before its own scripts run.
+pub fn language_script(dir: Option<PathBuf>) -> String {
+    let language = dir.and_then(|d| language(&d)).unwrap_or_default();
+    format!("window.SMITHY_LANGUAGE = \"{language}\";")
 }
 
 /// Installed apps, other than `own_id`, that open every one of `files`.
@@ -247,6 +277,23 @@ mod tests {
         let old = std::fs::read_to_string(tmp.path().join("me.json")).unwrap().replace(",\n  \"version\": \"1.2.3\"", "");
         std::fs::write(tmp.path().join("me.json"), old).unwrap();
         assert_eq!(installed(tmp.path())[0].version, "", "a note without a version");
+    }
+
+    #[test]
+    fn keeps_one_language_for_all_apps() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join(DIR);
+        assert_eq!(language(&dir), None);
+        set_language(&dir, None).unwrap();
+        set_language(&dir, Some("de")).unwrap();
+        assert_eq!(language(&dir), Some("de"));
+        assert_eq!(language_script(Some(dir.clone())), "window.SMITHY_LANGUAGE = \"de\";");
+        assert!(installed(&dir).is_empty(), "it is no app");
+        std::fs::write(dir.join(LANGUAGE), "\"; alert(1)").unwrap();
+        assert_eq!(language_script(Some(dir.clone())), "window.SMITHY_LANGUAGE = \"\";");
+        set_language(&dir, None).unwrap();
+        assert_eq!(language(&dir), None);
+        assert_eq!(language_script(None), "window.SMITHY_LANGUAGE = \"\";");
     }
 
     #[cfg(target_os = "linux")]

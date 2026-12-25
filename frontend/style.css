@@ -924,5 +924,6 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 1px solid #ff
   #adv-fx-menu { left: auto; right: 0; }
   .meter canvas { width: 64px; }
 }
+.language { height: 22px; padding: 0 20px 0 7px; background-position: right 6px center; font-size: 11px; }
 .update-btn[hidden] { display: none; }
 .update-btn { border-color: var(--accent); color: var(--accent); }
