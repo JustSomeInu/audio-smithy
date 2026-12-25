@@ -1,7 +1,7 @@
 name: Build & Release
 
 # A v* tag builds, checks and publishes a release. The tag must be the app's version.
-# A manual run only builds; its installers are kept as workflow artifacts for a few days.
+# A manual run only builds and tests; it keeps nothing.
 on:
   push:
     tags: ["v*"]
@@ -168,16 +168,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: gh release upload "$TAG" release/* --clobber
-
-      # Manual runs only: artifacts count against the account's storage quota.
-      - name: Keep the installer of a manual run
-        if: github.event_name != 'push'
-        uses: actions/upload-artifact@v4
-        with:
-          name: installers-${{ matrix.triple }}
-          path: release/*
-          if-no-files-found: error
-          retention-days: 3
 
   # Runs only when every build succeeded. Otherwise the release stays a draft.
   publish:
