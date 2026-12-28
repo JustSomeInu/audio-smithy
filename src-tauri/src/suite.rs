@@ -27,7 +27,7 @@ pub struct Entry {
     pub name: String,
     /// The program, or the `.app` bundle on macOS.
     pub path: PathBuf,
-    /// Lower-case extensions without the dot.
+    /// Lower-case extensions without the dot, or "*" for all files and folders.
     #[serde(default)]
     pub opens: Vec<String>,
     /// Empty in notes of older versions.
@@ -112,6 +112,12 @@ pub fn start(dir: &Path, id: &str) -> io::Result<()> {
 }
 
 fn opens<S: AsRef<str>>(file: &Path, extensions: &[S]) -> bool {
+    if extensions.iter().any(|x| x.as_ref() == "*") {
+        return true;
+    }
+    if file.is_dir() {
+        return false;
+    }
     file.extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| extensions.iter().any(|x| x.as_ref().eq_ignore_ascii_case(e)))
@@ -123,7 +129,7 @@ pub fn send(dir: &Path, own_id: &str, id: &str, files: &[PathBuf]) -> io::Result
         .into_iter()
         .find(|e| e.id == id)
         .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "That app was not found. Open it once, then try again."))?;
-    if let Some(gone) = files.iter().find(|f| !f.is_file()) {
+    if let Some(gone) = files.iter().find(|f| !f.exists()) {
         return Err(io::Error::new(io::ErrorKind::NotFound, format!("{} is no longer there.", gone.display())));
     }
     launch(&target.path, files)
@@ -146,7 +152,8 @@ pub fn launch(path: &Path, files: &[PathBuf]) -> io::Result<()> {
     Ok(())
 }
 
-/// Files with one of `extensions` among command line arguments. `args` leaves
+/// Files with one of `extensions` among command line arguments; with "*" all
+/// files and folders. `args` leaves
 /// out the program itself; relative names are resolved against `cwd`.
 pub fn files_from_args<I, S>(args: I, cwd: &Path, extensions: &[&str]) -> Vec<PathBuf>
 where
@@ -155,7 +162,7 @@ where
 {
     args.into_iter()
         .map(|a| cwd.join(Path::new(a.as_ref())))
-        .filter(|p| opens(p, extensions) && p.is_file())
+        .filter(|p| p.exists() && opens(p, extensions))
         .collect()
 }
 
@@ -263,6 +270,11 @@ mod tests {
         assert_eq!(ids(&["a.MP4", "b.mkv"]), ["video"]);
         assert!(ids(&["a.mp4", "b.mp3"]).is_empty());
         assert!(ids(&[]).is_empty());
+        write_entry(&dir, &entry("any", &app, &["*"])).unwrap();
+        assert_eq!(ids(&["a.mp4", "b.xyz", "folder"]), ["any"]);
+        let folder = tmp.path().join("clips.mp4");
+        std::fs::create_dir(&folder).unwrap();
+        assert_eq!(ids(&[folder.to_str().unwrap()]), ["any"], "a folder that is called like a video");
     }
 
     #[test]
@@ -325,6 +337,10 @@ mod tests {
         std::fs::write(tmp.path().join("b.txt"), "").unwrap();
         let got = files_from_args(["--flag", "a.PDF", "b.txt", "missing.pdf"], tmp.path(), &["pdf"]);
         assert_eq!(got, [tmp.path().join("a.PDF")]);
+        std::fs::create_dir(tmp.path().join("c.pdf")).unwrap();
+        assert!(files_from_args(["c.pdf"], tmp.path(), &["pdf"]).is_empty());
+        let got = files_from_args(["--flag", "b.txt", "c.pdf", "gone"], tmp.path(), &["*"]);
+        assert_eq!(got, [tmp.path().join("b.txt"), tmp.path().join("c.pdf")]);
     }
 
     #[cfg(unix)]
